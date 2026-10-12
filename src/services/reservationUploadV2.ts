@@ -133,12 +133,15 @@ function createFormData(
     end: endByte - 1, // `end` is inclusive
   });
 
+  // form-data cannot replace its default part headers, so pass the full one
   const formData = new FormData();
+  const partHeader =
+    `--${formData.getBoundary()}\r\n` +
+    `Content-Disposition: ${contentDisposition(file.name)}\r\n` +
+    `Content-Type: application/octet-stream\r\n\r\n`;
   formData.append("file", stream, {
     knownLength: endByte - startByte,
-    header: {
-      "Content-Disposition": contentDisposition(file.name),
-    },
+    header: partHeader,
   });
   return formData;
 }
