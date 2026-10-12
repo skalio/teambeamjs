@@ -5,6 +5,9 @@ import { z } from "zod";
 import { RecipientType, TransferReceiver } from "../entities/skp.js";
 import { mapRecipients } from "./entities.js";
 
+// stdout is reserved for command results, e.g. a transfer link
+const prompt = inquirer.createPromptModule({ output: process.stderr });
+
 export async function getOrPromptInput({
   key,
   message,
@@ -28,7 +31,7 @@ export async function getOrPromptInput({
     return flagValue;
   }
 
-  const { value } = await inquirer.prompt([
+  const { value } = await prompt([
     {
       type: "input",
       name: "value",
@@ -65,7 +68,7 @@ export async function getOrPromptSecret({
   }
 
   if (defaultValue) {
-    const { overwrite } = await inquirer.prompt([
+    const { overwrite } = await prompt([
       {
         type: "confirm",
         name: "overwrite",
@@ -91,7 +94,7 @@ export async function getOrPromptSecret({
     }
   }
 
-  const { value } = await inquirer.prompt([
+  const { value } = await prompt([
     {
       type: "password",
       name: "value",
@@ -128,7 +131,7 @@ export async function getOrPromptEditor({
     return flagValue;
   }
 
-  const { value } = await inquirer.prompt([
+  const { value } = await prompt([
     {
       type: "editor",
       name: "value",
@@ -156,7 +159,7 @@ export async function promptRecipients(): Promise<TransferReceiver[]> {
 }
 
 async function promptRecipientsOfType(type: RecipientType): Promise<string[]> {
-  const { addRecipients } = await inquirer.prompt([
+  const { addRecipients } = await prompt([
     {
       type: "confirm",
       name: "addRecipients",
@@ -171,7 +174,7 @@ async function promptRecipientsOfType(type: RecipientType): Promise<string[]> {
 
   const recipients: string[] = [];
   while (true) {
-    const { email } = await inquirer.prompt([
+    const { email } = await prompt([
       {
         type: "input",
         name: "email",
@@ -186,7 +189,7 @@ async function promptRecipientsOfType(type: RecipientType): Promise<string[]> {
     ]);
     recipients.push(email);
 
-    const { addMore } = await inquirer.prompt([
+    const { addMore } = await prompt([
       {
         type: "confirm",
         name: "addMore",
@@ -195,7 +198,7 @@ async function promptRecipientsOfType(type: RecipientType): Promise<string[]> {
       },
     ]);
     if (!addMore) {
-      console.log(
+      console.error(
         `Added ${recipients.length} '${type}' recipients:`,
         recipients.reduce((prev, curr) => prev + ", " + curr),
         ""
@@ -229,7 +232,7 @@ export async function getOrPromptTtl({
     }
   } else {
     const input = (
-      await inquirer.prompt([
+      await prompt([
         {
           type: "list",
           name: "ttl",
