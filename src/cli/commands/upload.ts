@@ -166,11 +166,11 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
 
         spinnerConfirm!.succeed("Confirmed reservation");
 
-        console.log(
+        console.error(
           `${coloredSymbols.tick} ${colors.green.bold("Successfully uploaded transfer")}`
         );
         console.log(
-          `  ${colors.italic(`${config.get("host")}/transfer/get/${result.result[0].recipientId}`)}`
+          `${config.get("host")}/transfer/get/${result.result[0].recipientId}`
         );
       } finally {
         await cleanup();
