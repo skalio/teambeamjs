@@ -1,13 +1,12 @@
 import { Command } from "@commander-js/extra-typings";
-import colors from "ansi-colors";
-import cliProgress from "cli-progress";
+import ora from "ora";
 import { Transfer } from "../../entities/skpV2.js";
 import { createSkpApi } from "../../services/apiSkp.js";
 import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
 import { parsePositiveInteger } from "../../utils/options.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
-import { coloredSymbols } from "../../utils/symbols.js";
+import { done, startProgress } from "../../utils/ui.js";
 
 export function buildCopyCommand(config: ConfigService): Command {
   return new Command("copy")
@@ -31,48 +30,38 @@ export function buildCopyCommand(config: ConfigService): Command {
       const { folder: folderIdx, interval } = options;
 
       await runWithOptionalInterval(interval, async () => {
-        console.log(`${coloredSymbols.stepPrefix} Fetching transfers...`);
-        const transfers = await fetchUnreadTransfers(apiSkpV2);
+        const spinner = ora("Fetching transfers...").start();
+        let transfers: Transfer[];
+        try {
+          transfers = await fetchUnreadTransfers(apiSkpV2);
+        } catch (error) {
+          spinner.fail();
+          throw error;
+        }
+        if (transfers.length === 0) {
+          spinner.info("No new transfers found");
+          return;
+        }
+        const count = `${transfers.length} transfer${transfers.length > 1 ? "s" : ""}`;
+        spinner.succeed(`Found ${count} to copy`);
 
-        if (transfers.length !== 0) {
-          console.log(
-            `${coloredSymbols.stepSuccess} Found ${transfers.length} transfer${transfers.length > 1 ? "s" : ""} to copy`
-          );
-          console.log(`${coloredSymbols.stepGap}`);
-          console.log(
-            `${coloredSymbols.stepGap} Copying into archive folder ${folderIdx}...`
-          );
-
-          const bar = new cliProgress.SingleBar(
-            {
-              clearOnComplete: false,
-              hideCursor: true,
-              format: `{prefix} [{bar}] {value}/{total} transfer${transfers.length > 1 ? "s" : ""}`,
-            },
-            cliProgress.Presets.shades_classic
-          );
-
-          bar.start(transfers.length, 0, {
-            prefix: coloredSymbols.stepActive,
-          });
-
-          for (const transfer of transfers) {
+        const progress = startProgress({
+          label: `Copying into archive folder ${folderIdx}`,
+          total: transfers.length,
+          unit: "count",
+        });
+        try {
+          for (const [index, transfer] of transfers.entries()) {
             await apiSkp.copyTransferToArchive({
               recipientId: transfer.uid,
               folderIdx,
             });
-            bar.increment();
+            progress.update(index + 1);
           }
-
-          bar.update(transfers.length, { prefix: coloredSymbols.stepSuccess });
-
-          bar.stop();
-          console.log(`${coloredSymbols.stepGap}`);
-          console.log(coloredSymbols.stepSuffix + colors.green(" Done!\n"));
-        } else {
-          console.log(`${coloredSymbols.stepGap}`);
-          console.log(`${coloredSymbols.stepSuffix} No new transfers found\n`);
+        } finally {
+          progress.stop();
         }
+        done(`Copied ${count} into archive folder ${folderIdx}`);
       });
     });
 }
