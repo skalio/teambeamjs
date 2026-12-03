@@ -12,7 +12,7 @@ npm install -g skalio/teambeamjs
 
 A global installation is recommended. Depending on your environment, you may need to execute this with superuser privileges.
 
-A valid TeamBeam account is required to use `teambeamjs`. You can create one for free at [free.teambeam.de](https://free.teambeam.de/).
+A valid TeamBeam account is required to use `teambeamjs`. You can create one for free at [account.teambeam.de](https://account.teambeam.de/).
 
 ## Commands
 
@@ -31,6 +31,7 @@ Options:
 Commands:
   init [options]               Initialize configuration for teambeamjs
   upload [options] <files...>  Send a transfer
+  drop [options] <files...>    Upload files and get a download link to share yourself
   download [options]           Download transfers from your inbox
   copy [options]               Copy transfers from your inbox to an archive folder
 ```
@@ -43,7 +44,7 @@ Once installed an initial configuration of `teambeamjs` is required by running t
 
 ```console
 $ teambeamjs init
-✔ API Host: https://free.teambeam.de
+✔ API Host: https://account.teambeam.de
 ✔ Email: bob@example.org
 ✔ Password: *******
 ✔ Successfully logged in
@@ -66,7 +67,10 @@ $ teambeamjs upload --to alice@example.com --message "Hello Alice, have a look a
 ✔ TTL: 14 days
 ✔ Transfer upload |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 ✔ Successfully uploaded transfer
+https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 ```
+
+Only the link is printed to stdout, all other output goes to stderr.
 
 Or you can download transfers:
 
@@ -88,6 +92,30 @@ $ teambeamjs download --include-sent --use-filename
 ◆ File DSC01541.jpg |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 │
 └ Done!
+```
+
+### `drop`
+
+A drop transfer has no recipients, subject or message. TeamBeam does not notify anyone; instead you get a download link to share yourself. Folders are zipped before uploading, just like with `upload`.
+
+```console
+$ teambeamjs drop report.pdf ./photos/
+✔ Created zip file for './photos/'
+✔ Created drop reservation
+✔ Transfer upload |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+✔ Successfully created drop transfer
+https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+  Expires on 2026-10-27 (14 days)
+```
+
+Use `--password` (or `-P`) to protect the transfer with a password. Without a value, you are prompted for it. If the server requires a transfer password and none was given, you are prompted as well.
+
+The expiration time is set by the server and cannot be chosen.
+
+Only the link is printed to stdout, all other output goes to stderr. This makes it easy to use the link in scripts:
+
+```console
+$ LINK=$(teambeamjs drop --password "$SECRET" report.pdf)
 ```
 
 ### `download`

@@ -8,9 +8,11 @@ import {
 } from '../../src/utils/input.js';
 
 vi.mock('inquirer', async () => {
+  const prompt = vi.fn();
   return {
     default: {
-      prompt: vi.fn(),
+      prompt,
+      createPromptModule: () => prompt,
     },
   };
 });
