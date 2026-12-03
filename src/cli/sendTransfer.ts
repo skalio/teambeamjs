@@ -1,7 +1,4 @@
-import {
-  InvalidArgumentError,
-  InvalidOptionArgumentError,
-} from "@commander-js/extra-typings";
+import { InvalidOptionArgumentError } from "@commander-js/extra-typings";
 import fs from "fs-extra";
 import {
   CompactTransfer,
@@ -15,40 +12,46 @@ import {
   UploadFile,
 } from "../services/reservationUploadV2.js";
 import { ZipService } from "../services/zip.js";
-import { prepareFiles } from "../utils/files.js";
+import { checkFiles, prepareFiles } from "../utils/files.js";
 import { getOrPromptSecret } from "../utils/input.js";
-import { coloredSymbols } from "../utils/symbols.js";
 import {
+  cancelFrame,
   createSpinner,
   info,
   isInteractive,
   type Progress,
+  startFrame,
   startProgress,
   status,
 } from "../utils/ui.js";
 
 /**
- * Sends files as a new transfer: prepares the files, asks for the transfer
- * details, then reserves, uploads and confirms. An unfinished reservation is
- * cancelled, also on Ctrl+C.
+ * Sends files as a new transfer: checks the files, asks for the transfer
+ * details, then zips folders, reserves, uploads and confirms in a frame. An
+ * unfinished reservation is cancelled, also on Ctrl+C. The caller closes the
+ * frame with the result.
  */
 export async function sendTransfer({
   apiSkpV2,
   paths,
   createReservation,
   collectDetails,
+  frameTitle,
 }: {
   apiSkpV2: SkpApiV2;
   paths: string[];
   createReservation: () => Promise<ReservationHandle>;
-  /** Asks for the transfer details once the files are ready */
+  /** Asks for the transfer details once the files are checked */
   collectDetails: () => Promise<Partial<ReservationUpdate>>;
+  frameTitle: (details: Partial<ReservationUpdate>) => string;
 }): Promise<{ reservation: Reservation; transfers: CompactTransfer[] }> {
-  const { localFiles, temporaryFiles, reservationFiles } = await prepareFiles(
-    paths,
-    new ZipService()
-  );
+  checkFiles(paths);
+  const details = await collectDetails();
 
+  status();
+  startFrame(frameTitle(details));
+
+  let temporaryFiles: string[] = [];
   let handle: ReservationHandle | undefined;
   let progress: Progress | undefined;
   let confirmed = false;
@@ -65,19 +68,14 @@ export async function sendTransfer({
   process.on("SIGINT", async () => {
     progress?.stop();
     await cleanup();
-    status(`${coloredSymbols.cross} Cancelled the upload`);
+    cancelFrame();
     process.exit(130);
   });
 
   try {
-    const emptyFileIndex = reservationFiles.findIndex((f) => f.size === 0);
-    if (emptyFileIndex !== -1) {
-      throw new InvalidArgumentError(
-        `Empty files cannot be uploaded: '${paths[emptyFileIndex]}'`
-      );
-    }
-
-    const details = await collectDetails();
+    const prepared = await prepareFiles(paths, new ZipService());
+    const { localFiles, reservationFiles } = prepared;
+    temporaryFiles = prepared.temporaryFiles;
 
     const spinner = createSpinner("Creating reservation...").start();
     try {

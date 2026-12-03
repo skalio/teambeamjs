@@ -1,5 +1,4 @@
 import { Command } from "@commander-js/extra-typings";
-import colors from "ansi-colors";
 import downloadsFolder from "downloads-folder";
 import * as fs from "fs";
 import * as path from "path";
@@ -12,8 +11,8 @@ import { runWithOptionalInterval } from "../../utils/runner.js";
 import { streamPromise } from "../../utils/stream.js";
 import {
   createSpinner,
-  endFrame,
-  result,
+  displayPath,
+  endFrameWithResult,
   startFrame,
   startProgress,
   status,
@@ -113,9 +112,12 @@ export function buildDownloadCommand(config: ConfigService): Command {
             path.join(transferFolder, "transfer.json"),
             JSON.stringify(updatedTransfer, null, 2)
           );
-          endFrame(colors.green("Done!"));
-          // printed once the folder is complete, so scripts can use it at once
-          result(transferFolder);
+          // only once the folder is complete, so scripts can use it at once
+          endFrameWithResult({
+            summary: "Saved to",
+            results: [transferFolder],
+            display: [displayPath(transferFolder)],
+          });
         }
       });
     });

@@ -1,7 +1,7 @@
 import { Command } from "@commander-js/extra-typings";
 import { createSkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
-import { done, info, result } from "../../utils/ui.js";
+import { endFrameWithResult, info } from "../../utils/ui.js";
 import { resolveTransferPassword, sendTransfer } from "../sendTransfer.js";
 
 export function buildDropCommand(config: ConfigService): Command<[string[]]> {
@@ -29,10 +29,8 @@ export function buildDropCommand(config: ConfigService): Command<[string[]]> {
           );
           return password ? { protection: "password", password } : {};
         },
+        frameTitle: () => "Drop transfer",
       });
-
-      done("Created drop transfer");
-      result(`${config.get("host")}/transfer/get/${transfers[0].uid}`);
 
       const ttl = reservation.ttl;
       if (ttl) {
@@ -41,5 +39,7 @@ export function buildDropCommand(config: ConfigService): Command<[string[]]> {
           `Expires on ${expiresAt.toLocaleDateString("en-CA")} (${ttl} day${ttl === 1 ? "" : "s"})`
         );
       }
+      const link = `${config.get("host")}/transfer/get/${transfers[0].uid}`;
+      endFrameWithResult({ summary: "Link:", results: [link] });
     });
 }

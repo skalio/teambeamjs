@@ -291,7 +291,7 @@ export async function getOrPromptTtl({
               name: `${ttl} day${ttl > 1 ? "s" : ""}`,
               value: ttl,
             })),
-          default: values.indexOf(defaultValue),
+          default: defaultValue,
         },
       ])
     ).ttl;
