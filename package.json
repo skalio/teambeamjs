@@ -1,12 +1,13 @@
 {
   "name": "teambeamjs",
   "version": "2.0.0",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "type": "module",
   "bin": {
     "teambeamjs": "./dist/index.js"
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "dev": "tsx src/cli/index.ts",
     "build": "tsup",
@@ -16,13 +17,18 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "prepack": "npm run build"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/skalio/teambeamjs.git"
   },
-  "keywords": [],
+  "keywords": [
+    "teambeam",
+    "cli",
+    "file-transfer"
+  ],
   "author": {
     "name": "Skalio GmbH",
     "email": "info@skalio.com"
@@ -66,5 +72,9 @@
     "ora": "^8.2.0",
     "otplib": "^12.0.1",
     "zod": "^4.6.7"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

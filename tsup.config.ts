@@ -7,7 +7,6 @@ export default defineConfig({
   format: ['esm'],
   target: 'node22',
   clean: true,
-  dts: true,
   sourcemap: true,
   define: {
     __VERSION__: JSON.stringify(packageJson.version),
