@@ -27,6 +27,10 @@ program.addCommand(buildCopyCommand(config));
 addDebugCommands(program);
 
 program.parseAsync().catch((err) => {
+  // Ctrl+C at a prompt is a cancel, not an error
+  if (err instanceof Error && err.name === "ExitPromptError") {
+    process.exit(130);
+  }
   printError(err);
   process.exit(1);
 });
