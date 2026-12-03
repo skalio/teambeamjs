@@ -141,7 +141,7 @@ export function addDebugCommands(program: Command) {
             const decoded = jwtDecode(conf.idToken);
             console.log(colors.cyanBright("Decoded ID Token Claims:"));
             console.log(JSON.stringify(decoded, null, 2), "\n");
-          } catch (e) {
+          } catch {
             console.log(colors.red("Failed to decode ID token."));
           }
         }

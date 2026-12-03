@@ -53,7 +53,7 @@ export function buildDownloadCommand(config: ConfigService): Command {
 
         console.log(`${symbols.triangleRightOutlined} Fetching transfers...`);
 
-        var transfers = await apiSkp.fetchTransfers({ location: location });
+        let transfers = await apiSkp.fetchTransfers({ location: location });
 
         if (!options.includeOld) {
           transfers = transfers.filter((t) => t.isUnread);

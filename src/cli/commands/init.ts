@@ -26,7 +26,7 @@ export function buildInitCommand(config: ConfigService): Command {
         otp: config.get("otp"),
       };
 
-      var environment: SkalioIdEnvironment;
+      let environment: SkalioIdEnvironment;
 
       const host = await getOrPromptInput({
         key: "host",
