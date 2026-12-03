@@ -1,11 +1,10 @@
 import { InvalidOptionArgumentError } from "@commander-js/extra-typings";
 import colors from "ansi-colors";
 import inquirer from "inquirer";
-import ora from "ora";
 import { z } from "zod";
 import { RecipientType, TransferReceiver } from "../entities/skp.js";
 import { mapRecipients } from "./entities.js";
-import { isInteractive } from "./ui.js";
+import { createSpinner, isInteractive } from "./ui.js";
 
 // stdout is reserved for command results, e.g. a transfer link
 const prompt = inquirer.createPromptModule({ output: process.stderr });
@@ -113,7 +112,7 @@ export async function getOrPromptSecret({
     ]);
     if (!overwrite) {
       if (validate) {
-        const spinner = ora(
+        const spinner = createSpinner(
           `${message} ${colors.cyan("*".repeat(defaultValue.length))}`
         );
         spinner.start();

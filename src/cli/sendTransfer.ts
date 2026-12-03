@@ -3,7 +3,6 @@ import {
   InvalidOptionArgumentError,
 } from "@commander-js/extra-typings";
 import fs from "fs-extra";
-import ora from "ora";
 import {
   CompactTransfer,
   Reservation,
@@ -18,7 +17,12 @@ import {
 import { ZipService } from "../services/zip.js";
 import { prepareFiles } from "../utils/files.js";
 import { getOrPromptSecret } from "../utils/input.js";
-import { info, isInteractive, startProgress } from "../utils/ui.js";
+import {
+  createSpinner,
+  info,
+  isInteractive,
+  startProgress,
+} from "../utils/ui.js";
 
 /**
  * Sends files as a new transfer: prepares the files, asks for the transfer
@@ -69,7 +73,7 @@ export async function sendTransfer({
 
     const details = await collectDetails();
 
-    const spinner = ora("Creating reservation...").start();
+    const spinner = createSpinner("Creating reservation...").start();
     try {
       handle = await createReservation();
       if (Object.keys(details).length > 0) {

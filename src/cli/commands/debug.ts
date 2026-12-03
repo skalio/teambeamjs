@@ -2,12 +2,11 @@ import { Command } from "@commander-js/extra-typings";
 import colors from "ansi-colors";
 import fs from "fs-extra";
 import open from "open";
-import ora from "ora";
 import { config } from "../../services/config.js";
 import { jwtDecode } from "../../utils/jwt.js";
 import { coloredSymbols } from "../../utils/symbols.js";
 import { getTmpDir } from "../../utils/tmpDir.js";
-import { info } from "../../utils/ui.js";
+import { createSpinner, info } from "../../utils/ui.js";
 
 export function addDebugCommands(program: Command) {
   const tmpDir = getTmpDir();
@@ -33,7 +32,9 @@ export function addDebugCommands(program: Command) {
         return;
       }
 
-      const spinner = ora(`Removing ${files.length} temporary file(s)...`);
+      const spinner = createSpinner(
+        `Removing ${files.length} temporary file(s)...`
+      );
       spinner.start();
       for (const file of files) {
         await fs.remove(`${tmpDir}/${file}`);

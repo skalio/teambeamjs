@@ -1,12 +1,11 @@
 import { Command } from "@commander-js/extra-typings";
-import ora from "ora";
 import { Transfer } from "../../entities/skpV2.js";
 import { createSkpApi } from "../../services/apiSkp.js";
 import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
 import { parsePositiveInteger } from "../../utils/options.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
-import { done, startProgress } from "../../utils/ui.js";
+import { createSpinner, done, startProgress } from "../../utils/ui.js";
 
 export function buildCopyCommand(config: ConfigService): Command {
   return new Command("copy")
@@ -30,7 +29,7 @@ export function buildCopyCommand(config: ConfigService): Command {
       const { folder: folderIdx, interval } = options;
 
       await runWithOptionalInterval(interval, async () => {
-        const spinner = ora("Fetching transfers...").start();
+        const spinner = createSpinner("Fetching transfers...").start();
         let transfers: Transfer[];
         try {
           transfers = await fetchUnreadTransfers(apiSkpV2);

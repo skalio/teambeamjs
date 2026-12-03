@@ -1,7 +1,6 @@
 import { Command } from "@commander-js/extra-typings";
 import downloadsFolder from "downloads-folder";
 import * as fs from "fs";
-import ora from "ora";
 import * as path from "path";
 import { Transfer, TransferGroup } from "../../entities/skpV2.js";
 import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
@@ -10,7 +9,7 @@ import { uniqueSafeFileNames } from "../../utils/fileNames.js";
 import { parsePositiveInteger } from "../../utils/options.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
 import { streamPromise } from "../../utils/stream.js";
-import { done, result, startProgress } from "../../utils/ui.js";
+import { createSpinner, done, result, startProgress } from "../../utils/ui.js";
 
 export function buildDownloadCommand(config: ConfigService): Command {
   return new Command("download")
@@ -41,7 +40,7 @@ export function buildDownloadCommand(config: ConfigService): Command {
         : path.join(downloadsFolder(), "transfers");
 
       return await runWithOptionalInterval(options.interval, async () => {
-        const spinner = ora("Fetching transfers...").start();
+        const spinner = createSpinner("Fetching transfers...").start();
         let transfers: Transfer[];
         try {
           transfers = await fetchTransfersToDownload(apiSkpV2, {

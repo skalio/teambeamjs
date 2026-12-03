@@ -1,5 +1,6 @@
 import colors from "ansi-colors";
 import cliProgress from "cli-progress";
+import ora, { type Ora } from "ora";
 import { symbols } from "./symbols.js";
 
 /**
@@ -31,6 +32,11 @@ export function done(message: string): void {
 /** A note on the side, in the same look as a spinner's info line. */
 export function info(message: string): void {
   status(`${colors.blue(symbols.info)} ${message}`);
+}
+
+/** A spinner on stderr that follows the color setting. */
+export function createSpinner(text: string): Ora {
+  return ora({ text, color: colors.enabled ? "cyan" : false });
 }
 
 /** The command's result, for scripts to read. */
