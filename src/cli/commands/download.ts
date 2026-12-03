@@ -1,4 +1,5 @@
 import { Command } from "@commander-js/extra-typings";
+import colors from "ansi-colors";
 import downloadsFolder from "downloads-folder";
 import * as fs from "fs";
 import * as path from "path";
@@ -9,7 +10,14 @@ import { uniqueSafeFileNames } from "../../utils/fileNames.js";
 import { parsePositiveInteger } from "../../utils/options.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
 import { streamPromise } from "../../utils/stream.js";
-import { createSpinner, done, result, startProgress } from "../../utils/ui.js";
+import {
+  createSpinner,
+  endFrame,
+  result,
+  startFrame,
+  startProgress,
+  status,
+} from "../../utils/ui.js";
 
 export function buildDownloadCommand(config: ConfigService): Command {
   return new Command("download")
@@ -68,6 +76,8 @@ export function buildDownloadCommand(config: ConfigService): Command {
         );
 
         for (const transfer of transfers) {
+          status();
+          startFrame(`Transfer ${transfer.uid}`);
           const transferFolder = path.join(targetBaseDir, transfer.uid);
           fs.mkdirSync(transferFolder, { recursive: true });
           const fileNames = options.useFilename
@@ -81,7 +91,7 @@ export function buildDownloadCommand(config: ConfigService): Command {
           for (const [index, object] of transfer.objects.entries()) {
             const filePath = path.join(transferFolder, fileNames[index]);
             const progress = startProgress({
-              label: `Downloading ${fileNames[index]}`,
+              label: `File ${fileNames[index]}`,
               total: object.contentLength,
             });
             try {
@@ -103,7 +113,7 @@ export function buildDownloadCommand(config: ConfigService): Command {
             path.join(transferFolder, "transfer.json"),
             JSON.stringify(updatedTransfer, null, 2)
           );
-          done(`Downloaded transfer ${transfer.uid}`);
+          endFrame(colors.green("Done!"));
           // printed once the folder is complete, so scripts can use it at once
           result(transferFolder);
         }

@@ -65,8 +65,9 @@ $ teambeamjs upload --to alice@example.com --message "Hello Alice, have a look a
 ✔ Created zip file for './videos/'
 ✔ Subject: Pics from yesterday
 ✔ TTL: 14 days
-✔ Transfer upload |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-✔ Successfully uploaded transfer
+✔ Created reservation
+◆ Uploading |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+✔ Sent transfer
 alice@example.com	https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 ```
 
@@ -77,8 +78,7 @@ Or you can download transfers:
 
 ```console
 $ teambeamjs download --include-sent --use-filename
-▷ Fetching transfers...
-▶ 2 transfers found. Downloading...
+✔ Found 2 transfers
 
 ┌ Transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 │
@@ -86,6 +86,7 @@ $ teambeamjs download --include-sent --use-filename
 ◆ File DSC01473.jpg |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 │
 └ Done!
+/Users/me/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 
 ┌ Transfer 219wfpzuy5iozoyoe3yyraug3xi2r6ab0vbposct
 │
@@ -93,6 +94,7 @@ $ teambeamjs download --include-sent --use-filename
 ◆ File DSC01541.jpg |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 │
 └ Done!
+/Users/me/Downloads/transfers/219wfpzuy5iozoyoe3yyraug3xi2r6ab0vbposct
 ```
 
 ### `drop`
@@ -160,8 +162,12 @@ $ teambeamjs download --interval 60 | while read -r dir; do ./process.sh "$dir";
 ```console
 $ teambeamjs download --dir ./inbox --use-filename
 ✔ Found 1 transfer
-Downloading report.pdf |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-✔ Downloaded transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+
+┌ Transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+│
+◆ File report.pdf |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+│
+└ Done!
 ./inbox/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 ```
 
@@ -177,9 +183,12 @@ This command can be used to copy received transfer into a TeamBeam Transfer arch
 
 ```console
 $ teambeamjs copy --folder 4711
-✔ Found 3 transfers to copy
-Copying into archive folder 4711 |████████████████████████████████████████| 3/3
-✔ Copied 3 transfers into archive folder 4711
+┌ Copy into archive folder 4711
+│
+◆ Found 3 transfers to copy
+◆ Copying |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 3/3
+│
+└ Done!
 ```
 
 ## Documentation
@@ -204,9 +213,13 @@ logs in again with the stored credentials. Only problems you have to fix yoursel
 $ teambeamjs download --interval 30
 [09:41:03]
 ✔ Found 1 transfer
-Downloading i1oks3z4tk |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-Downloading i1oks3z6t1 |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-✔ Downloaded transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+
+┌ Transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+│
+◆ File i1oks3z4tk |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+◆ File i1oks3z6t1 |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+│
+└ Done!
 /Users/me/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 [09:41:39]
 ℹ No new transfers found

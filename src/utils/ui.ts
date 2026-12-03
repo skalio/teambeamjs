@@ -2,7 +2,7 @@ import colors from "ansi-colors";
 import cliProgress from "cli-progress";
 import ora, { type Ora } from "ora";
 import { onExit } from "signal-exit";
-import { symbols } from "./symbols.js";
+import { coloredSymbols, symbols } from "./symbols.js";
 
 /**
  * Output rules shared by all commands: a command's result goes to stdout,
@@ -45,6 +45,26 @@ export function result(message: string): void {
   console.log(message);
 }
 
+/**
+ * Opens a frame that groups the steps of one task:
+ * a title line, the steps, then a closing line from `endFrame`.
+ */
+export function startFrame(title: string): void {
+  status(`${symbols.frameStart} ${title}`);
+  status(symbols.frameGap);
+}
+
+/** Closes a frame opened with `startFrame`. */
+export function endFrame(message: string): void {
+  status(symbols.frameGap);
+  status(`${symbols.frameEnd} ${message}`);
+}
+
+/** A finished step inside a frame. */
+export function step(message: string): void {
+  status(`${coloredSymbols.stepDone} ${message}`);
+}
+
 export interface Progress {
   update(value: number): void;
   stop(): void;
@@ -64,7 +84,7 @@ export function startProgress({
   unit?: "%" | "count";
 }): Progress {
   if (!process.stderr.isTTY) {
-    status(`${label}...`);
+    status(`${symbols.stepActive} ${label}...`);
     return { update: () => {}, stop: () => {} };
   }
 
@@ -72,16 +92,22 @@ export function startProgress({
   const bar = new cliProgress.SingleBar(
     {
       stream: process.stderr,
-      format: `${label} |${colors.cyan("{bar}")}| ${value}`,
+      format: `{step} ${label} |${colors.cyan("{bar}")}| ${value}`,
       hideCursor: true,
     },
     cliProgress.Presets.rect
   );
-  bar.start(total, 0);
+  bar.start(total, 0, { step: coloredSymbols.stepActive });
   // the bar turns off line wrapping and the cursor, give both back on Ctrl+C
   const removeExitHook = onExit(() => bar.stop());
   return {
-    update: (current) => bar.update(current),
+    update: (current) =>
+      bar.update(current, {
+        step:
+          current >= total
+            ? coloredSymbols.stepDone
+            : coloredSymbols.stepActive,
+      }),
     stop: () => {
       removeExitHook();
       bar.stop();

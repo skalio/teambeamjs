@@ -1,11 +1,18 @@
 import { Command } from "@commander-js/extra-typings";
+import colors from "ansi-colors";
 import { Transfer } from "../../entities/skpV2.js";
 import { createSkpApi } from "../../services/apiSkp.js";
 import { createSkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
 import { parsePositiveInteger } from "../../utils/options.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
-import { createSpinner, done, startProgress } from "../../utils/ui.js";
+import { coloredSymbols } from "../../utils/symbols.js";
+import {
+  createSpinner,
+  endFrame,
+  startFrame,
+  startProgress,
+} from "../../utils/ui.js";
 
 export function buildCopyCommand(config: ConfigService): Command {
   return new Command("copy")
@@ -29,6 +36,7 @@ export function buildCopyCommand(config: ConfigService): Command {
       const { folder: folderIdx, interval } = options;
 
       await runWithOptionalInterval(interval, async () => {
+        startFrame(`Copy into archive folder ${folderIdx}`);
         const spinner = createSpinner("Fetching transfers...").start();
         let transfers: Transfer[];
         try {
@@ -43,14 +51,18 @@ export function buildCopyCommand(config: ConfigService): Command {
           throw error;
         }
         if (transfers.length === 0) {
-          spinner.info("No new transfers found");
+          spinner.stop();
+          endFrame("No new transfers found");
           return;
         }
         const count = `${transfers.length} transfer${transfers.length > 1 ? "s" : ""}`;
-        spinner.succeed(`Found ${count} to copy`);
+        spinner.stopAndPersist({
+          symbol: coloredSymbols.stepDone,
+          text: `Found ${count} to copy`,
+        });
 
         const progress = startProgress({
-          label: `Copying into archive folder ${folderIdx}`,
+          label: "Copying",
           total: transfers.length,
           unit: "count",
         });
@@ -65,7 +77,7 @@ export function buildCopyCommand(config: ConfigService): Command {
         } finally {
           progress.stop();
         }
-        done(`Copied ${count} into archive folder ${folderIdx}`);
+        endFrame(colors.green("Done!"));
       });
     });
 }
