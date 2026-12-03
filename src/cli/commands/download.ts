@@ -7,6 +7,7 @@ import * as path from "path";
 import { Transfer, TransferGroup } from "../../entities/skpV2.js";
 import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
+import { parsePositiveInteger } from "../../utils/options.js";
 import { uniqueSafeFileNames } from "../../utils/fileNames.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
 import { streamPromise } from "../../utils/stream.js";
@@ -22,7 +23,7 @@ export function buildDownloadCommand(config: ConfigService): Command {
     .option(
       "-i, --interval <interval>",
       "Run in loop, with delay of <interval> seconds between checks",
-      parseInt
+      parsePositiveInteger
     )
     .option("-O, --include-old", "Download previously transfers as well", false)
     .option("-S, --include-sent", "Download sent transfers as well", false)

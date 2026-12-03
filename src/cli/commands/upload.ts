@@ -7,6 +7,7 @@ import { z } from "zod";
 import { TransferReceiver } from "../../entities/skp.js";
 import { createSkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
+import { parsePositiveInteger } from "../../utils/options.js";
 import { mapRecipients } from "../../utils/entities.js";
 import {
   getOrPromptEditor,
@@ -25,7 +26,7 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
     .option("-B, --bcc <emails...>", "Recipients in blind copy")
     .option("-s, --subject <subject>", "Transfer subject")
     .option("-m, --message <message>", "Transfer message")
-    .option("-t, --ttl <ttl>", "Time to live in days", parseInt)
+    .option("-t, --ttl <ttl>", "Time to live in days", parsePositiveInteger)
     .option("-P, --password [password]", "Transfer password")
     .argument("<files...>", "Files of the transfer")
     .action(async (args, options) => {

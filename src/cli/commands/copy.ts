@@ -5,6 +5,7 @@ import { Transfer } from "../../entities/skpV2.js";
 import { createSkpApi } from "../../services/apiSkp.js";
 import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
+import { parsePositiveInteger } from "../../utils/options.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
 import { coloredSymbols } from "../../utils/symbols.js";
 
@@ -14,12 +15,12 @@ export function buildCopyCommand(config: ConfigService): Command {
     .requiredOption(
       "-f, --folder <folderIdx>",
       "Archive folder ID where to copy the transfer into",
-      parseInt
+      parsePositiveInteger
     )
     .option(
       "-i, --interval <interval>",
       "Run in loop, with delay of <interval> seconds between checks",
-      parseInt
+      parsePositiveInteger
     )
     .action(async (options) => {
       config.assertFullyConfigured();
