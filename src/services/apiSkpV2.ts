@@ -14,7 +14,10 @@ import {
   TransfersPage,
 } from "../entities/skpV2.js";
 import { SkpTokenClient } from "./apiSkp.js";
-import { AuthType, type AuthAwareAxiosInstance } from "./auth/authAwareAxios.js";
+import {
+  AuthType,
+  type AuthAwareAxiosInstance,
+} from "./auth/authAwareAxios.js";
 import { AuthManager } from "./auth/authManager.js";
 import { createAuthRetryInterceptor } from "./auth/authRetryInterceptor.js";
 import { createAuthTokenInjectorInterceptor } from "./auth/authTokenInjector.js";
@@ -24,9 +27,8 @@ export function createSkpApiV2(
   config: ConfigService,
   overrideHost?: string
 ): SkpApiV2 {
-  return new SkpApiV2(
-    overrideHost ?? config.get("host")!,
-    () => config.get("idToken")!
+  return new SkpApiV2(overrideHost ?? config.get("host")!, () =>
+    config.get("idToken")!
   );
 }
 
@@ -82,15 +84,50 @@ class SkpApiV2 {
     };
   }
 
+  /**
+   * Changes the given fields of a reservation and keeps the others. The
+   * server replaces all writable fields, so the current ones are sent along.
+   */
   async updateReservation(
     { reservation, token }: ReservationHandle,
-    update: ReservationUpdate
+    changes: Partial<ReservationUpdate>
   ): Promise<Reservation> {
+    const {
+      subject,
+      message,
+      recipients,
+      deliveryNotification,
+      recipientNotification,
+      priority,
+      ttl,
+      protection,
+    } = reservation;
+    const update: ReservationUpdate = {
+      subject,
+      message,
+      recipients,
+      deliveryNotification,
+      recipientNotification,
+      priority,
+      ttl,
+      protection,
+      ...changes,
+    };
     const response = await this.axios.put<Reservation>(
       `/reservations/${reservation.uid}`,
       update,
       { headers: bearer(token) }
     );
+    return response.data;
+  }
+
+  /**
+   * Fetches a single transfer. Marks it as read unless the user sent it.
+   */
+  async fetchTransfer(uid: string): Promise<Transfer> {
+    const response = await this.axios.get<Transfer>(`/transfers/${uid}`, {
+      authType: AuthType.AccessToken,
+    });
     return response.data;
   }
 
