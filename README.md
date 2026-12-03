@@ -67,10 +67,11 @@ $ teambeamjs upload --to alice@example.com --message "Hello Alice, have a look a
 ✔ TTL: 14 days
 ✔ Transfer upload |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 ✔ Successfully uploaded transfer
-https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+alice@example.com	https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 ```
 
-Only the link is printed to stdout, all other output goes to stderr.
+Every recipient gets their own link. For each recipient, one line with the email address and the link, separated by a
+tab, is printed to stdout. All other output goes to stderr. `cut -f2` keeps only the links.
 
 Or you can download transfers:
 
