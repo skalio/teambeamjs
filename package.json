@@ -39,6 +39,9 @@
   },
   "homepage": "https://github.com/skalio/teambeamjs#readme",
   "description": "CLI for the TeamBeam service.",
+  "engines": {
+    "node": ">=22"
+  },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@types/archiver": "^8.0.0",

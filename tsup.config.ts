@@ -4,7 +4,7 @@ export default defineConfig({
   entry: ['src/cli/index.ts'],
   outDir: 'dist',
   format: ['esm'],
-  target: 'node20',
+  target: 'node22',
   clean: true,
   dts: true,
   sourcemap: true,
