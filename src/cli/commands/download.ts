@@ -2,7 +2,7 @@ import { Command } from "@commander-js/extra-typings";
 import downloadsFolder from "downloads-folder";
 import * as fs from "fs";
 import * as path from "path";
-import { Transfer, TransferGroup } from "../../entities/skpV2.js";
+import { Transfer } from "../../entities/skpV2.js";
 import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
 import { uniqueSafeFileNames } from "../../utils/fileNames.js";
@@ -23,7 +23,11 @@ export function buildDownloadCommand(config: ConfigService): Command {
       "Run in loop, with delay of <interval> seconds between checks",
       parsePositiveInteger
     )
-    .option("-O, --include-old", "Download already opened transfers as well", false)
+    .option(
+      "-O, --include-old",
+      "Download already opened transfers as well",
+      false
+    )
     .option("-S, --include-sent", "Download sent transfers as well", false)
     .option(
       "-F, --use-filename",
@@ -43,10 +47,14 @@ export function buildDownloadCommand(config: ConfigService): Command {
         const spinner = createSpinner("Fetching transfers...").start();
         let transfers: Transfer[];
         try {
-          transfers = await fetchTransfersToDownload(apiSkpV2, {
-            includeOld: options.includeOld,
-            includeSent: options.includeSent,
-          });
+          transfers = await fetchTransfersToDownload(
+            apiSkpV2,
+            {
+              includeOld: options.includeOld,
+              includeSent: options.includeSent,
+            },
+            (text) => (spinner.text = text)
+          );
         } catch (error) {
           spinner.fail();
           throw error;
@@ -109,26 +117,29 @@ export function buildDownloadCommand(config: ConfigService): Command {
  */
 async function fetchTransfersToDownload(
   apiSkpV2: SkpApiV2,
-  { includeOld, includeSent }: { includeOld: boolean; includeSent: boolean }
+  { includeOld, includeSent }: { includeOld: boolean; includeSent: boolean },
+  onProgress: (text: string) => void
 ): Promise<Transfer[]> {
   const unread = includeOld ? undefined : true;
-  const transfers: Transfer[] = [];
+  const listName = includeSent ? "received transfers" : "transfers";
 
-  for (let page = 0, hasMore = true; hasMore; page++) {
-    const result = await apiSkpV2.fetchTransfers("received", { page, unread });
-    transfers.push(...result.transfers);
-    hasMore = result.hasMore;
-  }
+  const transfers = await apiSkpV2.fetchAllTransfers("received", {
+    unread,
+    onPage: (loaded, pages) =>
+      onProgress(`Fetching ${listName} (page ${loaded}/${pages})...`),
+  });
 
   if (includeSent) {
-    const groups: TransferGroup[] = [];
-    for (let page = 0, hasMore = true; hasMore; page++) {
-      const result = await apiSkpV2.fetchTransfers("sent", { page, unread });
-      groups.push(...result.transfers);
-      hasMore = result.hasMore;
-    }
+    const groups = await apiSkpV2.fetchAllTransfers("sent", {
+      unread,
+      onPage: (loaded, pages) =>
+        onProgress(`Fetching sent transfers (page ${loaded}/${pages})...`),
+    });
     const recipients = groups.flatMap((group) => group.recipients);
-    for (const recipient of recipients) {
+    for (const [index, recipient] of recipients.entries()) {
+      onProgress(
+        `Fetching sent transfers (transfer ${index + 1}/${recipients.length})...`
+      );
       transfers.push(await apiSkpV2.fetchTransfer(recipient.transferUid));
     }
   }
