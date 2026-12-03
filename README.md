@@ -256,6 +256,7 @@ npm install -g skalio/teambeamjs
   - new `drop` command: upload files and get a download link to share yourself
   - uploads run in resumable chunks and are cancelled cleanly on errors or <kbd>Ctrl</kbd> + <kbd>C</kbd>
   - logs in again with the stored credentials when the login has expired, and watch loops carry on after a failed run
+  - every command shows its steps in a frame; in a terminal the result is shown in the frame's closing line
   - the result goes to stdout, everything else to stderr; without a terminal, missing values stop the command instead of waiting for input
   - `--use-filename` creates safe and unique file names
   - the config file is readable only by its owner
