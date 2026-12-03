@@ -7,7 +7,7 @@ CLI for the TeamBeam service
 Install the commandline tool via
 
 ```console
-npm install -g skalio/teambeamjs
+npm install -g teambeamjs
 ```
 
 A global installation is recommended. Depending on your environment, you may need to execute this with superuser privileges. `teambeamjs` requires Node.js 22 or later.
@@ -214,11 +214,14 @@ are turned off. Colors can also be turned off with `NO_COLOR=1`.
 
 ### Updates
 
-Install it again to update `teambeamjs` to the latest release:
+Use the node package manager to keep `teambeamjs` up to date:
 
 ```console
-npm install -g skalio/teambeamjs
+npm update -g teambeamjs
 ```
+
+If you installed `teambeamjs` from GitHub before (`npm install -g skalio/teambeamjs`), install it once from npm with
+`npm install -g teambeamjs`. It replaces the GitHub installation, and `npm update` works from then on.
 
 ## Release History
 
@@ -253,7 +256,7 @@ npm install -g skalio/teambeamjs
 - v0.1.1 2016-02-23 Adds support for transfer passwords
 - v0.1.0 2016-01-26 Initial Release
 
-`teambeamjs` releases are available on [github](https://github.com/skalio/teambeamjs).
+`teambeamjs` releases are available on [npm](https://www.npmjs.com/package/teambeamjs) and [GitHub](https://github.com/skalio/teambeamjs/releases).
 
 ## License
 
