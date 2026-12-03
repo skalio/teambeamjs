@@ -1,4 +1,4 @@
-import archiver from "archiver";
+import { ZipArchive } from "archiver";
 import { createWriteStream } from "fs";
 import * as fs from "fs-extra";
 import * as path from "path";
@@ -42,7 +42,7 @@ export class ZipService {
   protected async createZip(sourceDir: string, outPath: string): Promise<void> {
     return new Promise((resolve, reject) => {
       const output = createWriteStream(outPath);
-      const archive = archiver("zip", { zlib: { level: 0 } }); // No compression
+      const archive = new ZipArchive({ zlib: { level: 0 } }); // No compression
 
       output.on("close", () => resolve());
       output.on("error", (err) => reject(err));
