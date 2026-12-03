@@ -153,12 +153,9 @@ async function fetchTransfersToDownload(
       hasMore = result.hasMore;
     }
     // A sent transfer counts as unread until its recipient opened it.
-    // Transfers to yourself are in both lists.
-    const received = new Set(transfers.map((transfer) => transfer.uid));
     const recipients = groups
       .flatMap((group) => group.recipients)
-      .filter((recipient) => includeOld || recipient.accessedAt === null)
-      .filter((recipient) => !received.has(recipient.transferUid));
+      .filter((recipient) => includeOld || recipient.accessedAt === null);
     for (const recipient of recipients) {
       transfers.push(await apiSkpV2.fetchTransfer(recipient.transferUid));
     }
