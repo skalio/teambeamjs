@@ -1,6 +1,7 @@
 import colors from "ansi-colors";
 import cliProgress from "cli-progress";
 import ora, { type Ora } from "ora";
+import { onExit } from "signal-exit";
 import { symbols } from "./symbols.js";
 
 /**
@@ -77,8 +78,13 @@ export function startProgress({
     cliProgress.Presets.rect
   );
   bar.start(total, 0);
+  // the bar turns off line wrapping and the cursor, give both back on Ctrl+C
+  const removeExitHook = onExit(() => bar.stop());
   return {
     update: (current) => bar.update(current),
-    stop: () => bar.stop(),
+    stop: () => {
+      removeExitHook();
+      bar.stop();
+    },
   };
 }
