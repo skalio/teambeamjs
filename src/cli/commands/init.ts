@@ -8,7 +8,14 @@ import { ConfigService } from "../../services/config.js";
 import { getOrPromptInput, getOrPromptSecret } from "../../utils/input.js";
 import { determineToken, jwtDecode } from "../../utils/jwt.js";
 import { generateTotpCode } from "../../utils/totp.js";
-import { done, info } from "../../utils/ui.js";
+import {
+  displayPath,
+  done,
+  endFrame,
+  info,
+  startFrame,
+  status,
+} from "../../utils/ui.js";
 
 export function buildInitCommand(config: ConfigService): Command {
   return new Command("init")
@@ -173,9 +180,12 @@ export function buildInitCommand(config: ConfigService): Command {
 
       if (idToken === null)
         throw new Error("StateError: should have obtained idToken by now");
-      done("Logged in");
 
+      status();
+      startFrame(`Login at ${host}`);
+      done(`Logged in as ${email}`);
       config.set({ host, email, password, idToken, otp });
-      done(`Saved the config at ${config["store"].path}`);
+      done(`Saved the config at ${displayPath(config["store"].path)}`);
+      endFrame();
     });
 }

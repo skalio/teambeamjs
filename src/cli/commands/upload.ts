@@ -14,7 +14,7 @@ import {
   getOrPromptTtl,
   promptRecipients,
 } from "../../utils/input.js";
-import { done, result } from "../../utils/ui.js";
+import { endFrameWithResult } from "../../utils/ui.js";
 import { resolveTransferPassword, sendTransfer } from "../sendTransfer.js";
 
 export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
@@ -83,16 +83,33 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
             ...(password ? { protection: "password", password } : {}),
           };
         },
+        frameTitle: ({ recipients = [] }) =>
+          recipients.length === 1
+            ? `Transfer to ${recipients[0].email}`
+            : `Transfer to ${recipients.length} recipients`,
       });
 
-      done("Sent transfer");
       // every recipient gets their own transfer and link
+      const links: { address: string; link: string }[] = [];
       for (const { uid } of transfers) {
         const { recipientAddress } = await apiSkpV2.fetchTransfer(uid);
-        result(
-          `${recipientAddress}\t${config.get("host")}/transfer/get/${uid}`
-        );
+        links.push({
+          address: recipientAddress,
+          link: `${config.get("host")}/transfer/get/${uid}`,
+        });
       }
+      const width = Math.max(...links.map(({ address }) => address.length));
+      endFrameWithResult({
+        summary:
+          links.length === 1 ? "Sent to" : `Sent to ${links.length} recipients`,
+        results: links.map(({ address, link }) => `${address}\t${link}`),
+        display:
+          links.length === 1
+            ? [`${links[0].address}: ${links[0].link}`]
+            : links.map(
+                ({ address, link }) => `${address.padEnd(width)}  ${link}`
+              ),
+      });
     });
 }
 
