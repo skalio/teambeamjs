@@ -10,7 +10,7 @@ Install the commandline tool via
 npm install -g skalio/teambeamjs
 ```
 
-A global installation is recommended. Depending on your environment, you may need to execute this with superuser privileges.
+A global installation is recommended. Depending on your environment, you may need to execute this with superuser privileges. `teambeamjs` requires Node.js 22 or later.
 
 A valid TeamBeam account is required to use `teambeamjs`. You can create one for free at [account.teambeam.de](https://account.teambeam.de/).
 
@@ -20,7 +20,7 @@ The command line interface is available via the `teambeamjs` command. You can ge
 
 ```console
 $ teambeamjs --help
-Usage: teambeam [options] [command]
+Usage: teambeamjs [options] [command]
 
 TeamBeam CLI
 
@@ -214,14 +214,27 @@ are turned off. Colors can also be turned off with `NO_COLOR=1`.
 
 ### Updates
 
-Use the node package manager to keep `teambeamjs` up to date:
+Install it again to update `teambeamjs` to the latest release:
 
-```
-$ sudo npm update -g skalio/teambeamjs
+```console
+npm install -g skalio/teambeamjs
 ```
 
 ## Release History
 
+- v2.0.0 (unreleased) Moves to the skp-server API v2, adds drop transfers and makes `teambeamjs` fit for scripts.
+  - new `drop` command: upload files and get a download link to share yourself
+  - uploads run in resumable chunks and are cancelled cleanly on errors or <kbd>Ctrl</kbd> + <kbd>C</kbd>
+  - logs in again with the stored credentials when the login has expired, and watch loops carry on after a failed run
+  - the result goes to stdout, everything else to stderr; without a terminal, missing values stop the command instead of waiting for input
+  - `--use-filename` creates safe and unique file names
+  - the config file is readable only by its owner
+  - `init` suggests https://account.teambeam.de as the host
+  - Breaking changes:
+    - requires Node.js 22 or later
+    - `download` prints the paths of the downloaded files on stdout
+    - `transfer.json` holds the transfer in its API v2 form
+- v1.0.1 2025-11-04 Fixed downloading of password-protected transfers.
 - v1.0.0 2025-05-26 Reimplemented the entire tool from scratch using modern TypeScript to support the next generation of the TeamBeam platform.
   - Breaking changes:
     - removed support for the legacy TeamBeam platform
@@ -244,6 +257,6 @@ $ sudo npm update -g skalio/teambeamjs
 
 ## License
 
-Copyright (c) 2025 Skalio GmbH <support@teambeam.de>
+Copyright (c) 2015-2026 Skalio GmbH <support@teambeam.de>
 
 Licensed under the MIT license.
