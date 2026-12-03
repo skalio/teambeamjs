@@ -9,7 +9,11 @@ export interface ConfigSchema {
 }
 
 export class ConfigService {
-  private store = new Conf<ConfigSchema>({ projectName: "teambeamjs" });
+  private store = new Conf<ConfigSchema>({
+    projectName: "teambeamjs",
+    // holds the password and OTP secret, so only the owner may read it
+    configFileMode: 0o600,
+  });
 
   get<K extends keyof ConfigSchema>(key: K): ConfigSchema[K] | undefined {
     return this.store.get(key);
