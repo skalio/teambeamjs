@@ -17,11 +17,14 @@ import {
 import { ZipService } from "../services/zip.js";
 import { prepareFiles } from "../utils/files.js";
 import { getOrPromptSecret } from "../utils/input.js";
+import { coloredSymbols } from "../utils/symbols.js";
 import {
   createSpinner,
   info,
   isInteractive,
+  type Progress,
   startProgress,
+  status,
 } from "../utils/ui.js";
 
 /**
@@ -47,6 +50,7 @@ export async function sendTransfer({
   );
 
   let handle: ReservationHandle | undefined;
+  let progress: Progress | undefined;
   let confirmed = false;
 
   const cleanup = async () => {
@@ -59,8 +63,10 @@ export async function sendTransfer({
   };
 
   process.on("SIGINT", async () => {
+    progress?.stop();
     await cleanup();
-    process.exit(1);
+    status(`${coloredSymbols.cross} Cancelled the upload`);
+    process.exit(130);
   });
 
   try {
@@ -92,15 +98,17 @@ export async function sendTransfer({
       size: reservationFiles[i].size,
     }));
 
-    const progress = startProgress({ label: "Uploading", total: 100 });
+    const uploadProgress = startProgress({ label: "Uploading", total: 100 });
+    progress = uploadProgress;
     try {
       await new ReservationUploadV2Service(apiSkpV2).uploadFiles({
         handle,
         files,
-        onProgress: (value) => progress.update(value),
+        onProgress: (value) => uploadProgress.update(value),
       });
     } finally {
-      progress.stop();
+      uploadProgress.stop();
+      progress = undefined;
     }
 
     const { transfers } = await apiSkpV2.confirmReservation(handle);
