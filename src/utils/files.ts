@@ -1,9 +1,9 @@
 import { InvalidArgumentError } from "@commander-js/extra-typings";
 import fs from "fs-extra";
-import { oraPromise } from "ora";
 import path from "path";
 import { ReservationRequestFile } from "../entities/skp.js";
 import { ZipService } from "../services/zip.js";
+import { createSpinner } from "./ui.js";
 
 /**
  * Validates the given paths and zips directories into temporary files.
@@ -28,10 +28,16 @@ export async function prepareFiles(
     }
     const stat = fs.statSync(filePath);
     if (stat.isDirectory()) {
-      const zipPath = await oraPromise(zipService.zipDirectory(filePath), {
-        text: `Creating zip file for '${filePath}'...`,
-        successText: `Created zip file for '${filePath}'`,
-      });
+      const spinner = createSpinner(
+        `Creating zip file for '${filePath}'...`
+      ).start();
+      const zipPath = await zipService
+        .zipDirectory(filePath)
+        .catch((error: unknown) => {
+          spinner.fail();
+          throw error;
+        });
+      spinner.succeed(`Created zip file for '${filePath}'`);
       const zipStat = fs.statSync(zipPath);
       localFiles.push(zipPath);
       temporaryFiles.push(zipPath);

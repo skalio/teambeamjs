@@ -1,7 +1,7 @@
-import ora from "ora";
 import delay from "./delay.js";
 import { printError, UserActionRequiredError } from "./errors.js";
 import { logTime } from "./output.js";
+import { createSpinner } from "./ui.js";
 
 /**
  * Runs the given function either once or repeatedly based on the interval.
@@ -32,7 +32,7 @@ export async function runWithOptionalInterval(
       console.error();
     }
 
-    const spinner = ora(`Next run in ${interval}s...`).start();
+    const spinner = createSpinner(`Next run in ${interval}s...`).start();
     await delay(interval);
     spinner.stop();
   }

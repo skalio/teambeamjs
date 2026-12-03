@@ -86,7 +86,13 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
       });
 
       done("Sent transfer");
-      result(`${config.get("host")}/transfer/get/${transfers[0].uid}`);
+      // every recipient gets their own transfer and link
+      for (const { uid } of transfers) {
+        const { recipientAddress } = await apiSkpV2.fetchTransfer(uid);
+        result(
+          `${recipientAddress}\t${config.get("host")}/transfer/get/${uid}`
+        );
+      }
     });
 }
 

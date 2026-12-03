@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   done,
+  endFrame,
   info,
   result,
+  startFrame,
   startProgress,
   status,
 } from "../../src/utils/ui.js";
@@ -38,6 +40,21 @@ describe("ui", () => {
       process.stderr.isTTY = isTTY;
     }
 
-    expect(error.mock.calls).toEqual([["Uploading..."]]);
+    expect(error.mock.calls).toEqual([["◇ Uploading..."]]);
+  });
+});
+
+describe("frames", () => {
+  it("wraps steps between a title and a closing line", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    startFrame("Transfer abc");
+    endFrame("Done!");
+    expect(error.mock.calls).toEqual([
+      ["┌ Transfer abc"],
+      ["│"],
+      ["│"],
+      ["└ Done!"],
+    ]);
+    error.mockRestore();
   });
 });
