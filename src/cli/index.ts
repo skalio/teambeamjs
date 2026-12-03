@@ -1,7 +1,7 @@
 import { Command } from "@commander-js/extra-typings";
 import { config } from "../services/config.js";
 import { printError } from "../utils/errors.js";
-import { configureColors } from "../utils/ui.js";
+import { cancelFrame, configureColors } from "../utils/ui.js";
 import { buildCopyCommand } from "./commands/copy.js";
 import { addDebugCommands } from "./commands/debug.js";
 import { buildDropCommand } from "./commands/drop.js";
@@ -32,6 +32,7 @@ addDebugCommands(program);
 program.parseAsync().catch((err) => {
   // Ctrl+C at a prompt is a cancel, not an error
   if (err instanceof Error && err.name === "ExitPromptError") {
+    cancelFrame();
     process.exit(130);
   }
   printError(err);

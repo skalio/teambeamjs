@@ -5,6 +5,7 @@ import {
 import colors from "ansi-colors";
 import { isAxiosError } from "axios";
 import { coloredSymbols } from "./symbols.js";
+import { failFrame } from "./ui.js";
 
 /**
  * An error only the user can fix, e.g. by running `teambeamjs init`.
@@ -17,6 +18,7 @@ export class UserActionRequiredError extends Error {}
  * the server sent along.
  */
 export function printError(err: unknown): void {
+  failFrame();
   const { prefix, message, details } = describeError(err);
 
   console.error(

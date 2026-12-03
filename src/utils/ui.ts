@@ -1,5 +1,6 @@
 import colors from "ansi-colors";
 import cliProgress from "cli-progress";
+import os from "os";
 import ora, { type Ora } from "ora";
 import { onExit } from "signal-exit";
 import { coloredSymbols, symbols } from "./symbols.js";
@@ -8,6 +9,9 @@ import { coloredSymbols, symbols } from "./symbols.js";
  * Output rules shared by all commands: a command's result goes to stdout,
  * everything else (status lines, progress, prompts, errors) goes to stderr,
  * so the result can be piped or captured on its own.
+ *
+ * A frame groups the steps of one unit of work between a ┌ title and a
+ * └ closing line. Inside a frame, finished steps show ◆, outside ✔.
  */
 
 /** Whether a person can be asked for missing values. */
@@ -25,44 +29,180 @@ export function status(message = ""): void {
   console.error(message);
 }
 
-/** A finished step, in the same look as a finished spinner. */
-export function done(message: string): void {
-  status(`${colors.green(symbols.tick)} ${message}`);
-}
-
-/** A note on the side, in the same look as a spinner's info line. */
-export function info(message: string): void {
-  status(`${colors.blue(symbols.info)} ${message}`);
-}
-
-/** A spinner on stderr that follows the color setting. */
-export function createSpinner(text: string): Ora {
-  return ora({ text, color: colors.enabled ? "cyan" : false });
-}
-
 /** The command's result, for scripts to read. */
 export function result(message: string): void {
   console.log(message);
 }
 
-/**
- * Opens a frame that groups the steps of one task:
- * a title line, the steps, then a closing line from `endFrame`.
- */
+let frameOpen = false;
+
+/** The marker of a finished step: ◆ inside a frame, ✔ outside. */
+function doneSymbol(): string {
+  return frameOpen ? coloredSymbols.stepDone : coloredSymbols.tick;
+}
+
+/** A finished step. */
+export function done(message: string): void {
+  status(`${doneSymbol()} ${message}`);
+}
+
+/** A note on the side. */
+export function info(message: string): void {
+  status(`${coloredSymbols.info} ${message}`);
+}
+
+/** Opens a frame. Ctrl+C closes it with "Cancelled". */
 export function startFrame(title: string): void {
   status(`${symbols.frameStart} ${title}`);
   status(symbols.frameGap);
+  frameOpen = true;
 }
 
-/** Closes a frame opened with `startFrame`. */
-export function endFrame(message: string): void {
+/** Closes the open frame with the given closing line. */
+export function endFrame(message: string = colors.green("Done!")): void {
+  if (!frameOpen) return;
+  frameOpen = false;
   status(symbols.frameGap);
   status(`${symbols.frameEnd} ${message}`);
 }
 
-/** A finished step inside a frame. */
-export function step(message: string): void {
-  status(`${coloredSymbols.stepDone} ${message}`);
+/** Closes the open frame, if any, before an error is printed. */
+export function failFrame(): void {
+  endFrame(colors.red("Failed"));
+}
+
+/** Closes the open frame, if any, when the user cancels. */
+export function cancelFrame(): void {
+  endFrame(colors.yellow("Cancelled"));
+}
+
+// after everything else, e.g. after a progress bar gave its line back
+onExit(
+  (_code, signal) => {
+    if (signal) cancelFrame();
+  },
+  { alwaysLast: true }
+);
+
+/**
+ * Closes the open frame with the command's result. Scripts read the result
+ * from stdout as plain lines. When stdout is a terminal, a person reads it,
+ * so the result is shown in the closing line instead.
+ *
+ * @param summary Leads the closing line in a terminal, e.g. "Saved to"
+ * @param results The plain result lines
+ * @param display How the results read in a terminal, one per line
+ */
+export function endFrameWithResult({
+  summary,
+  results,
+  display = results,
+}: {
+  summary: string;
+  results: string[];
+  display?: string[];
+}): void {
+  if (!process.stdout.isTTY) {
+    endFrame();
+    results.forEach(result);
+    return;
+  }
+
+  frameOpen = false;
+  status(symbols.frameGap);
+  const closing = `${symbols.frameEnd} ${colors.green(summary)}`;
+  if (display.length === 1) {
+    result(`${closing} ${display[0]}`);
+  } else {
+    result(closing);
+    display.forEach((line) => result(`  ${line}`));
+  }
+}
+
+/** Shortens a path in the home folder to ~ for display. */
+export function displayPath(filePath: string): string {
+  const home = os.homedir();
+  return filePath.startsWith(home + "/")
+    ? `~${filePath.slice(home.length)}`
+    : filePath;
+}
+
+export interface Spinner {
+  start(): Spinner;
+  set text(text: string);
+  succeed(text?: string): void;
+  fail(text?: string): void;
+  info(text: string): void;
+  stop(): void;
+}
+
+/**
+ * A spinner on stderr. Without a terminal it prints one ◇ line when it starts
+ * and its final line, nothing in between.
+ */
+export function createSpinner(text: string): Spinner {
+  if (!process.stderr.isTTY) {
+    return new PlainSpinner(text);
+  }
+  return new TerminalSpinner(
+    ora({ text, color: colors.enabled ? "cyan" : false })
+  );
+}
+
+class TerminalSpinner implements Spinner {
+  constructor(private readonly ora: Ora) {}
+
+  start(): Spinner {
+    this.ora.start();
+    return this;
+  }
+
+  set text(text: string) {
+    this.ora.text = text;
+  }
+
+  succeed(text?: string): void {
+    this.ora.stopAndPersist({ symbol: doneSymbol(), text });
+  }
+
+  fail(text?: string): void {
+    this.ora.stopAndPersist({ symbol: coloredSymbols.cross, text });
+  }
+
+  info(text: string): void {
+    this.ora.stopAndPersist({ symbol: coloredSymbols.info, text });
+  }
+
+  stop(): void {
+    this.ora.stop();
+  }
+}
+
+class PlainSpinner implements Spinner {
+  constructor(private currentText: string) {}
+
+  start(): Spinner {
+    status(`${symbols.stepActive} ${this.currentText}`);
+    return this;
+  }
+
+  set text(text: string) {
+    this.currentText = text;
+  }
+
+  succeed(text?: string): void {
+    status(`${doneSymbol()} ${text ?? this.currentText}`);
+  }
+
+  fail(text?: string): void {
+    status(`${coloredSymbols.cross} ${text ?? this.currentText}`);
+  }
+
+  info(text: string): void {
+    status(`${coloredSymbols.info} ${text}`);
+  }
+
+  stop(): void {}
 }
 
 export interface Progress {

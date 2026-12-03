@@ -6,7 +6,7 @@ import { config } from "../../services/config.js";
 import { jwtDecode } from "../../utils/jwt.js";
 import { coloredSymbols } from "../../utils/symbols.js";
 import { getTmpDir } from "../../utils/tmpDir.js";
-import { createSpinner, endFrame, startFrame } from "../../utils/ui.js";
+import { createSpinner, endFrame, info, startFrame } from "../../utils/ui.js";
 
 export function addDebugCommands(program: Command) {
   const tmpDir = getTmpDir();
@@ -24,14 +24,15 @@ export function addDebugCommands(program: Command) {
     .command("clean")
     .description("Remove all leftover temporary files")
     .action(async () => {
-      startFrame(`Temporary files in ${tmpDir}`);
       const files = (await fs.pathExists(tmpDir))
         ? await fs.readdir(tmpDir)
         : [];
       if (files.length === 0) {
-        endFrame("No temporary files found");
+        info(`No temporary files in ${tmpDir}`);
         return;
       }
+
+      startFrame(`Temporary files in ${tmpDir}`);
 
       const spinner = createSpinner(
         `Removing ${files.length} temporary file(s)...`
@@ -40,11 +41,8 @@ export function addDebugCommands(program: Command) {
       for (const file of files) {
         await fs.remove(`${tmpDir}/${file}`);
       }
-      spinner.stopAndPersist({
-        symbol: coloredSymbols.stepDone,
-        text: `Removed ${files.length} temporary file(s)`,
-      });
-      endFrame(colors.green("Done!"));
+      spinner.succeed(`Removed ${files.length} temporary file(s)`);
+      endFrame();
     });
 
   const l = Buffer.from("dGVhbWJlYW1qcw==", "base64").toString();
