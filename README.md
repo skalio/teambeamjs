@@ -12,7 +12,7 @@ npm install -g skalio/teambeamjs
 
 A global installation is recommended. Depending on your environment, you may need to execute this with superuser privileges.
 
-A valid TeamBeam account is required to use `teambeamjs`. You can create one for free at [free.teambeam.de](https://free.teambeam.de/).
+A valid TeamBeam account is required to use `teambeamjs`. You can create one for free at [account.teambeam.de](https://account.teambeam.de/).
 
 ## Commands
 
@@ -44,7 +44,7 @@ Once installed an initial configuration of `teambeamjs` is required by running t
 
 ```console
 $ teambeamjs init
-✔ API Host: https://free.teambeam.de
+✔ API Host: https://account.teambeam.de
 ✔ Email: bob@example.org
 ✔ Password: *******
 ✔ Successfully logged in
@@ -67,7 +67,7 @@ $ teambeamjs upload --to alice@example.com --message "Hello Alice, have a look a
 ✔ TTL: 14 days
 ✔ Transfer upload |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 ✔ Successfully uploaded transfer
-https://free.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 ```
 
 Only the link is printed to stdout, all other output goes to stderr.
@@ -104,7 +104,7 @@ $ teambeamjs drop report.pdf ./photos/
 ✔ Created drop reservation
 ✔ Transfer upload |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 ✔ Successfully created drop transfer
-https://free.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
   Expires on 2026-10-27 (14 days)
 ```
 
