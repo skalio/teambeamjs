@@ -2,8 +2,6 @@ import {
   InvalidArgumentError,
   InvalidOptionArgumentError,
 } from "@commander-js/extra-typings";
-import colors from "ansi-colors";
-import cliProgress from "cli-progress";
 import fs from "fs-extra";
 import ora from "ora";
 import {
@@ -20,7 +18,7 @@ import {
 import { ZipService } from "../services/zip.js";
 import { prepareFiles } from "../utils/files.js";
 import { getOrPromptSecret } from "../utils/input.js";
-import { coloredSymbols, symbols } from "../utils/symbols.js";
+import { info, isInteractive, startProgress } from "../utils/ui.js";
 
 /**
  * Sends files as a new transfer: prepares the files, asks for the transfer
@@ -90,29 +88,15 @@ export async function sendTransfer({
       size: reservationFiles[i].size,
     }));
 
-    const progressBar = new cliProgress.SingleBar(
-      {
-        format:
-          "{prefix} Transfer upload |" +
-          colors.cyan("{bar}") +
-          "| {percentage}%",
-      },
-      cliProgress.Presets.rect
-    );
-    progressBar.start(100, 0, { prefix: symbols.triangleRight });
+    const progress = startProgress({ label: "Uploading", total: 100 });
     try {
       await new ReservationUploadV2Service(apiSkpV2).uploadFiles({
         handle,
         files,
-        onProgress: (progress) => {
-          progressBar.update(progress, {
-            prefix:
-              progress === 100 ? coloredSymbols.tick : symbols.triangleRight,
-          });
-        },
+        onProgress: (value) => progress.update(value),
       });
     } finally {
-      progressBar.stop();
+      progress.stop();
     }
 
     const { transfers } = await apiSkpV2.confirmReservation(handle);
@@ -141,16 +125,14 @@ export async function resolveTransferPassword(
 
   if (flagValue === undefined && !required) return undefined;
 
-  if (flagValue === undefined && !process.stdin.isTTY) {
+  if (flagValue === undefined && !isInteractive()) {
     throw new InvalidOptionArgumentError(
       "This TeamBeam server requires a transfer password, pass it with --password"
     );
   }
 
   if (flagValue === undefined) {
-    console.error(
-      `${coloredSymbols.info} This TeamBeam server requires a transfer password`
-    );
+    info("This TeamBeam server requires a transfer password");
   }
 
   return await getOrPromptSecret({

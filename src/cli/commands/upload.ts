@@ -2,7 +2,6 @@ import {
   Command,
   InvalidOptionArgumentError,
 } from "@commander-js/extra-typings";
-import colors from "ansi-colors";
 import { z } from "zod";
 import { TransferReceiver } from "../../entities/skp.js";
 import { createSkpApiV2 } from "../../services/apiSkpV2.js";
@@ -15,7 +14,7 @@ import {
   getOrPromptTtl,
   promptRecipients,
 } from "../../utils/input.js";
-import { coloredSymbols } from "../../utils/symbols.js";
+import { done, result } from "../../utils/ui.js";
 import { resolveTransferPassword, sendTransfer } from "../sendTransfer.js";
 
 export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
@@ -86,10 +85,8 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
         },
       });
 
-      console.error(
-        `${coloredSymbols.tick} ${colors.green.bold("Successfully uploaded transfer")}`
-      );
-      console.log(`${config.get("host")}/transfer/get/${transfers[0].uid}`);
+      done("Sent transfer");
+      result(`${config.get("host")}/transfer/get/${transfers[0].uid}`);
     });
 }
 
