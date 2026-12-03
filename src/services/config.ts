@@ -1,4 +1,5 @@
 import Conf from "conf";
+import fs from "fs";
 
 export interface ConfigSchema {
   host: string;
@@ -14,6 +15,10 @@ export class ConfigService {
     // holds the password and OTP secret, so only the owner may read it
     configFileMode: 0o600,
   });
+
+  constructor() {
+    restrictToOwner(this.store.path);
+  }
 
   get<K extends keyof ConfigSchema>(key: K): ConfigSchema[K] | undefined {
     return this.store.get(key);
@@ -38,3 +43,14 @@ export class ConfigService {
 }
 
 export const config = new ConfigService();
+
+// files saved by older versions are readable by everyone
+function restrictToOwner(path: string): void {
+  try {
+    if ((fs.statSync(path).mode & 0o077) !== 0) {
+      fs.chmodSync(path, 0o600);
+    }
+  } catch {
+    // no config file yet, or a file system without Unix permissions
+  }
+}
