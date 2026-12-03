@@ -205,6 +205,33 @@ class PlainSpinner implements Spinner {
   stop(): void {}
 }
 
+const barSize = 40;
+// keeps the bars close to their labels
+const maxLabelWidth = 40;
+
+/**
+ * Labels for a group of progress bars, padded to one width so the bars line
+ * up. Long labels are shortened in the middle, keeping the end of a file
+ * name. Without a terminal they stay as they are.
+ */
+export function progressLabels(labels: string[]): string[] {
+  if (!process.stderr.isTTY) return labels;
+
+  // room left next to the step symbol, the bar and "100%"
+  const room = (process.stderr.columns ?? 80) - barSize - 10;
+  const width = Math.min(
+    Math.max(...labels.map((label) => label.length)),
+    Math.max(Math.min(room, maxLabelWidth), 20)
+  );
+  return labels.map((label) => shorten(label, width).padEnd(width));
+}
+
+function shorten(text: string, width: number): string {
+  if (text.length <= width) return text;
+  const tail = Math.floor((width - 1) / 2);
+  return `${text.slice(0, width - 1 - tail)}…${text.slice(text.length - tail)}`;
+}
+
 export interface Progress {
   update(value: number): void;
   stop(): void;
@@ -234,6 +261,7 @@ export function startProgress({
       stream: process.stderr,
       format: `{step} ${label} |${colors.cyan("{bar}")}| ${value}`,
       hideCursor: true,
+      barsize: barSize,
     },
     cliProgress.Presets.rect
   );

@@ -3,6 +3,7 @@ import {
   done,
   endFrame,
   info,
+  progressLabels,
   result,
   startFrame,
   startProgress,
@@ -56,5 +57,47 @@ describe("frames", () => {
       ["└ Done!"],
     ]);
     error.mockRestore();
+  });
+});
+
+describe("progressLabels", () => {
+  function inTerminal<T>(columns: number, run: () => T): T {
+    const { isTTY, columns: before } = process.stderr;
+    process.stderr.isTTY = true;
+    process.stderr.columns = columns;
+    try {
+      return run();
+    } finally {
+      process.stderr.isTTY = isTTY;
+      process.stderr.columns = before;
+    }
+  }
+
+  it("pads the labels of a group to one width", () => {
+    const labels = inTerminal(120, () =>
+      progressLabels(["File a.txt", "File report.pdf"])
+    );
+    expect(labels).toEqual(["File a.txt     ", "File report.pdf"]);
+  });
+
+  it("shortens labels too long for the terminal in the middle", () => {
+    const [label] = inTerminal(80, () =>
+      progressLabels([`File ${"x".repeat(60)}.pdf`])
+    );
+    expect(label).toHaveLength(30);
+    expect(label).toMatch(/^File x+…x+\.pdf$/);
+  });
+
+  it("leaves the labels alone without a terminal", () => {
+    const isTTY = process.stderr.isTTY;
+    process.stderr.isTTY = false;
+    try {
+      expect(progressLabels(["File a", "File bbb"])).toEqual([
+        "File a",
+        "File bbb",
+      ]);
+    } finally {
+      process.stderr.isTTY = isTTY;
+    }
   });
 });
