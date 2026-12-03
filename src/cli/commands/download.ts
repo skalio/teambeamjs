@@ -1,16 +1,23 @@
 import { Command } from "@commander-js/extra-typings";
+import colors from "ansi-colors";
 import downloadsFolder from "downloads-folder";
 import * as fs from "fs";
-import ora from "ora";
 import * as path from "path";
-import { Transfer, TransferGroup } from "../../entities/skpV2.js";
+import { Transfer } from "../../entities/skpV2.js";
 import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
 import { uniqueSafeFileNames } from "../../utils/fileNames.js";
 import { parsePositiveInteger } from "../../utils/options.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
 import { streamPromise } from "../../utils/stream.js";
-import { done, result, startProgress } from "../../utils/ui.js";
+import {
+  createSpinner,
+  endFrame,
+  result,
+  startFrame,
+  startProgress,
+  status,
+} from "../../utils/ui.js";
 
 export function buildDownloadCommand(config: ConfigService): Command {
   return new Command("download")
@@ -24,7 +31,11 @@ export function buildDownloadCommand(config: ConfigService): Command {
       "Run in loop, with delay of <interval> seconds between checks",
       parsePositiveInteger
     )
-    .option("-O, --include-old", "Download previously transfers as well", false)
+    .option(
+      "-O, --include-old",
+      "Download already opened transfers as well",
+      false
+    )
     .option("-S, --include-sent", "Download sent transfers as well", false)
     .option(
       "-F, --use-filename",
@@ -41,13 +52,17 @@ export function buildDownloadCommand(config: ConfigService): Command {
         : path.join(downloadsFolder(), "transfers");
 
       return await runWithOptionalInterval(options.interval, async () => {
-        const spinner = ora("Fetching transfers...").start();
+        const spinner = createSpinner("Fetching transfers...").start();
         let transfers: Transfer[];
         try {
-          transfers = await fetchTransfersToDownload(apiSkpV2, {
-            includeOld: options.includeOld,
-            includeSent: options.includeSent,
-          });
+          transfers = await fetchTransfersToDownload(
+            apiSkpV2,
+            {
+              includeOld: options.includeOld,
+              includeSent: options.includeSent,
+            },
+            (text) => (spinner.text = text)
+          );
         } catch (error) {
           spinner.fail();
           throw error;
@@ -61,6 +76,8 @@ export function buildDownloadCommand(config: ConfigService): Command {
         );
 
         for (const transfer of transfers) {
+          status();
+          startFrame(`Transfer ${transfer.uid}`);
           const transferFolder = path.join(targetBaseDir, transfer.uid);
           fs.mkdirSync(transferFolder, { recursive: true });
           const fileNames = options.useFilename
@@ -74,7 +91,7 @@ export function buildDownloadCommand(config: ConfigService): Command {
           for (const [index, object] of transfer.objects.entries()) {
             const filePath = path.join(transferFolder, fileNames[index]);
             const progress = startProgress({
-              label: `Downloading ${fileNames[index]}`,
+              label: `File ${fileNames[index]}`,
               total: object.contentLength,
             });
             try {
@@ -89,7 +106,6 @@ export function buildDownloadCommand(config: ConfigService): Command {
             } finally {
               progress.stop();
             }
-            result(filePath);
           }
 
           const updatedTransfer = await apiSkpV2.fetchTransfer(transfer.uid);
@@ -97,7 +113,9 @@ export function buildDownloadCommand(config: ConfigService): Command {
             path.join(transferFolder, "transfer.json"),
             JSON.stringify(updatedTransfer, null, 2)
           );
-          done(`Downloaded transfer ${transfer.uid} into ${transferFolder}`);
+          endFrame(colors.green("Done!"));
+          // printed once the folder is complete, so scripts can use it at once
+          result(transferFolder);
         }
       });
     });
@@ -110,32 +128,29 @@ export function buildDownloadCommand(config: ConfigService): Command {
  */
 async function fetchTransfersToDownload(
   apiSkpV2: SkpApiV2,
-  { includeOld, includeSent }: { includeOld: boolean; includeSent: boolean }
+  { includeOld, includeSent }: { includeOld: boolean; includeSent: boolean },
+  onProgress: (text: string) => void
 ): Promise<Transfer[]> {
   const unread = includeOld ? undefined : true;
-  const transfers: Transfer[] = [];
+  const listName = includeSent ? "received transfers" : "transfers";
 
-  for (let page = 0, hasMore = true; hasMore; page++) {
-    const result = await apiSkpV2.fetchTransfers("received", { page, unread });
-    transfers.push(...result.transfers);
-    hasMore = result.hasMore;
-  }
+  const transfers = await apiSkpV2.fetchAllTransfers("received", {
+    unread,
+    onPage: (loaded, pages) =>
+      onProgress(`Fetching ${listName} (page ${loaded}/${pages})...`),
+  });
 
   if (includeSent) {
-    const groups: TransferGroup[] = [];
-    for (let page = 0, hasMore = true; hasMore; page++) {
-      const result = await apiSkpV2.fetchTransfers("sent", { page });
-      groups.push(...result.transfers);
-      hasMore = result.hasMore;
-    }
-    // A sent transfer counts as unread until its recipient opened it.
-    // Transfers to yourself are in both lists.
-    const received = new Set(transfers.map((transfer) => transfer.uid));
-    const recipients = groups
-      .flatMap((group) => group.recipients)
-      .filter((recipient) => includeOld || recipient.accessedAt === null)
-      .filter((recipient) => !received.has(recipient.transferUid));
-    for (const recipient of recipients) {
+    const groups = await apiSkpV2.fetchAllTransfers("sent", {
+      unread,
+      onPage: (loaded, pages) =>
+        onProgress(`Fetching sent transfers (page ${loaded}/${pages})...`),
+    });
+    const recipients = groups.flatMap((group) => group.recipients);
+    for (const [index, recipient] of recipients.entries()) {
+      onProgress(
+        `Fetching sent transfers (transfer ${index + 1}/${recipients.length})...`
+      );
       transfers.push(await apiSkpV2.fetchTransfer(recipient.transferUid));
     }
   }

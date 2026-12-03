@@ -38,6 +38,11 @@ export const symbols = {
   oneNinth: "⅑",
   oneTenth: "⅒",
   fullHeightBar: "│",
+  frameStart: "┌",
+  frameGap: "│",
+  frameEnd: "└",
+  stepActive: "◇",
+  stepDone: "◆",
 };
 
 /** Colored at use, so they follow the color setting made at startup. */
@@ -53,5 +58,11 @@ export const coloredSymbols = {
   },
   get cross() {
     return colors.red(symbols.cross);
+  },
+  get stepActive() {
+    return colors.cyan(symbols.stepActive);
+  },
+  get stepDone() {
+    return colors.green(symbols.stepDone);
   },
 };

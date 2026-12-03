@@ -1,12 +1,18 @@
 import { Command } from "@commander-js/extra-typings";
-import ora from "ora";
+import colors from "ansi-colors";
 import { Transfer } from "../../entities/skpV2.js";
 import { createSkpApi } from "../../services/apiSkp.js";
-import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
+import { createSkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
 import { parsePositiveInteger } from "../../utils/options.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
-import { done, startProgress } from "../../utils/ui.js";
+import { coloredSymbols } from "../../utils/symbols.js";
+import {
+  createSpinner,
+  endFrame,
+  startFrame,
+  startProgress,
+} from "../../utils/ui.js";
 
 export function buildCopyCommand(config: ConfigService): Command {
   return new Command("copy")
@@ -30,23 +36,33 @@ export function buildCopyCommand(config: ConfigService): Command {
       const { folder: folderIdx, interval } = options;
 
       await runWithOptionalInterval(interval, async () => {
-        const spinner = ora("Fetching transfers...").start();
+        startFrame(`Copy into archive folder ${folderIdx}`);
+        const spinner = createSpinner("Fetching transfers...").start();
         let transfers: Transfer[];
         try {
-          transfers = await fetchUnreadTransfers(apiSkpV2);
+          // the server marks a copied transfer as read, so each is copied once
+          transfers = await apiSkpV2.fetchAllTransfers("received", {
+            unread: true,
+            onPage: (loaded, pages) =>
+              (spinner.text = `Fetching transfers (page ${loaded}/${pages})...`),
+          });
         } catch (error) {
           spinner.fail();
           throw error;
         }
         if (transfers.length === 0) {
-          spinner.info("No new transfers found");
+          spinner.stop();
+          endFrame("No new transfers found");
           return;
         }
         const count = `${transfers.length} transfer${transfers.length > 1 ? "s" : ""}`;
-        spinner.succeed(`Found ${count} to copy`);
+        spinner.stopAndPersist({
+          symbol: coloredSymbols.stepDone,
+          text: `Found ${count} to copy`,
+        });
 
         const progress = startProgress({
-          label: `Copying into archive folder ${folderIdx}`,
+          label: "Copying",
           total: transfers.length,
           unit: "count",
         });
@@ -61,24 +77,7 @@ export function buildCopyCommand(config: ConfigService): Command {
         } finally {
           progress.stop();
         }
-        done(`Copied ${count} into archive folder ${folderIdx}`);
+        endFrame(colors.green("Done!"));
       });
     });
-}
-
-/**
- * Lists all unread received transfers. The server marks a transfer as read
- * once it is copied, so each one is copied only once.
- */
-async function fetchUnreadTransfers(apiSkpV2: SkpApiV2): Promise<Transfer[]> {
-  const transfers: Transfer[] = [];
-  for (let page = 0, hasMore = true; hasMore; page++) {
-    const result = await apiSkpV2.fetchTransfers("received", {
-      page,
-      unread: true,
-    });
-    transfers.push(...result.transfers);
-    hasMore = result.hasMore;
-  }
-  return transfers;
 }
