@@ -1,17 +1,16 @@
 import { Command } from "@commander-js/extra-typings";
-import colors from "ansi-colors";
-import cliProgress from "cli-progress";
 import downloadsFolder from "downloads-folder";
 import * as fs from "fs";
+import ora from "ora";
 import * as path from "path";
 import { Transfer, TransferGroup } from "../../entities/skpV2.js";
 import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
-import { parsePositiveInteger } from "../../utils/options.js";
 import { uniqueSafeFileNames } from "../../utils/fileNames.js";
+import { parsePositiveInteger } from "../../utils/options.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
 import { streamPromise } from "../../utils/stream.js";
-import { coloredSymbols, symbols } from "../../utils/symbols.js";
+import { done, result, startProgress } from "../../utils/ui.js";
 
 export function buildDownloadCommand(config: ConfigService): Command {
   return new Command("download")
@@ -42,88 +41,64 @@ export function buildDownloadCommand(config: ConfigService): Command {
         : path.join(downloadsFolder(), "transfers");
 
       return await runWithOptionalInterval(options.interval, async () => {
-        console.log(`${symbols.triangleRightOutlined} Fetching transfers...`);
+        const spinner = ora("Fetching transfers...").start();
+        let transfers: Transfer[];
+        try {
+          transfers = await fetchTransfersToDownload(apiSkpV2, {
+            includeOld: options.includeOld,
+            includeSent: options.includeSent,
+          });
+        } catch (error) {
+          spinner.fail();
+          throw error;
+        }
+        if (transfers.length === 0) {
+          spinner.info("No new transfers found");
+          return;
+        }
+        spinner.succeed(
+          `Found ${transfers.length} transfer${transfers.length > 1 ? "s" : ""}`
+        );
 
-        const transfers = await fetchTransfersToDownload(apiSkpV2, {
-          includeOld: options.includeOld,
-          includeSent: options.includeSent,
-        });
+        for (const transfer of transfers) {
+          const transferFolder = path.join(targetBaseDir, transfer.uid);
+          fs.mkdirSync(transferFolder, { recursive: true });
+          const fileNames = options.useFilename
+            ? uniqueSafeFileNames(
+                transfer.objects.map((object) => object.name ?? ""),
+                transfer.objects.map((object) => object.uid),
+                ["transfer.json"]
+              )
+            : transfer.objects.map((object) => object.uid);
 
-        if (transfers.length > 0) {
-          console.log(
-            `${symbols.triangleRight} ${transfers.length} transfer${transfers.length > 1 ? "s" : ""} found. Downloading...`
-          );
-          console.log();
-
-          for (const transfer of transfers) {
-            console.log(
-              `${coloredSymbols.stepPrefix} Transfer ${transfer.uid}`
-            );
-            console.log(coloredSymbols.stepGap);
-            const multibar = new cliProgress.MultiBar(
-              {
-                clearOnComplete: false,
-                hideCursor: true,
-                format:
-                  "{prefix} File {filename} |" +
-                  colors.cyan("{bar}") +
-                  "| {percentage}%",
-              },
-              cliProgress.Presets.rect
-            );
-            const recipientFolder = path.join(targetBaseDir, transfer.uid);
-            fs.mkdirSync(recipientFolder, { recursive: true });
-            const fileNames = options.useFilename
-              ? uniqueSafeFileNames(
-                  transfer.objects.map((object) => object.name ?? ""),
-                  transfer.objects.map((object) => object.uid),
-                  ["transfer.json"]
-                )
-              : transfer.objects.map((object) => object.uid);
-            for (const [index, object] of transfer.objects.entries()) {
-              const fileName = fileNames[index];
-              const filePath = path.join(recipientFolder, fileName);
-
-              const bar = multibar.create(object.contentLength, 0, {
-                filename: fileName,
-                prefix: coloredSymbols.stepActive,
-              });
-
+          for (const [index, object] of transfer.objects.entries()) {
+            const filePath = path.join(transferFolder, fileNames[index]);
+            const progress = startProgress({
+              label: `Downloading ${fileNames[index]}`,
+              total: object.contentLength,
+            });
+            try {
               const fileStream = await apiSkpV2.streamTransferObject({
                 object,
-                onDownloadProgress: ({ loaded }) => {
-                  bar.update(loaded, {
-                    prefix:
-                      loaded === object.contentLength
-                        ? coloredSymbols.stepSuccess
-                        : coloredSymbols.stepActive,
-                  });
-                },
+                onDownloadProgress: ({ loaded }) => progress.update(loaded),
               });
-              const writeStream = fs.createWriteStream(filePath);
-              const out = fileStream.pipe(writeStream);
-              await streamPromise(out);
-              bar.update(object.contentLength);
-              bar.stop();
+              await streamPromise(
+                fileStream.pipe(fs.createWriteStream(filePath))
+              );
+              progress.update(object.contentLength);
+            } finally {
+              progress.stop();
             }
-            multibar.stop();
-
-            const updatedTransfer = await apiSkpV2.fetchTransfer(transfer.uid);
-            const jsonPath = path.join(recipientFolder, "transfer.json");
-            const jsonStream = fs.createWriteStream(jsonPath);
-            jsonStream.write(JSON.stringify(updatedTransfer, null, 2));
-            jsonStream.end();
-            console.log(coloredSymbols.stepGap);
-            console.log(
-              `${coloredSymbols.stepSuffix} ${colors.green("Done!")}`
-            );
-            console.log();
+            result(filePath);
           }
-        } else {
-          console.log(`${symbols.triangleRight} No new transfers found`);
-        }
 
-        console.log();
+          const updatedTransfer = await apiSkpV2.fetchTransfer(transfer.uid);
+          fs.writeFileSync(
+            path.join(transferFolder, "transfer.json"),
+            JSON.stringify(updatedTransfer, null, 2)
+          );
+          done(`Downloaded transfer ${transfer.uid} into ${transferFolder}`);
+        }
       });
     });
 }
