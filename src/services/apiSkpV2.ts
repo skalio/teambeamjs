@@ -1,11 +1,17 @@
 import axios, { AxiosProgressEvent } from "axios";
 import FormData from "form-data";
+import { Readable } from "stream";
 import { constants } from "../core/constants.js";
 import {
   CompactTransferList,
+  Environment,
   Reservation,
   ReservationHandle,
   ReservationUpdate,
+  Transfer,
+  TransferGroup,
+  TransferObject,
+  TransfersPage,
 } from "../entities/skpV2.js";
 import { SkpTokenClient } from "./apiSkp.js";
 import { AuthType, type AuthAwareAxiosInstance } from "./auth/authAwareAxios.js";
@@ -51,8 +57,23 @@ class SkpApiV2 {
     );
   }
 
+  async fetchEnvironment(): Promise<Environment> {
+    const response = await this.axios.get<Environment>("/environment", {
+      authType: AuthType.None,
+    });
+    return response.data;
+  }
+
   async createDropReservation(): Promise<ReservationHandle> {
-    const response = await this.axios.post<Reservation>("/drop", undefined, {
+    return await this.createReservation("/drop");
+  }
+
+  async createP2pReservation(): Promise<ReservationHandle> {
+    return await this.createReservation("/reservations");
+  }
+
+  private async createReservation(path: string): Promise<ReservationHandle> {
+    const response = await this.axios.post<Reservation>(path, undefined, {
       authType: AuthType.AccessToken,
     });
     return {
@@ -70,6 +91,47 @@ class SkpApiV2 {
       update,
       { headers: bearer(token) }
     );
+    return response.data;
+  }
+
+  /**
+   * Fetches one page of transfers. Received transfers come one per recipient,
+   * sent transfers as groups with all their recipients.
+   */
+  async fetchTransfers(
+    list: "received",
+    params: TransfersQuery
+  ): Promise<TransfersPage<Transfer>>;
+  async fetchTransfers(
+    list: "sent",
+    params: TransfersQuery
+  ): Promise<TransfersPage<TransferGroup>>;
+  async fetchTransfers(
+    list: "received" | "sent",
+    { page, unread }: TransfersQuery
+  ): Promise<TransfersPage<Transfer | TransferGroup>> {
+    const response = await this.axios.get<
+      TransfersPage<Transfer | TransferGroup>
+    >("/transfers", {
+      params: { list, page, limit: 50, unread },
+      authType: AuthType.AccessToken,
+    });
+    return response.data;
+  }
+
+  /** Streams a file of a transfer from its absolute download URL. */
+  async streamTransferObject({
+    object,
+    onDownloadProgress,
+  }: {
+    object: TransferObject;
+    onDownloadProgress?: (progressEvent: AxiosProgressEvent) => void;
+  }): Promise<Readable> {
+    const response = await this.axios.get<Readable>(object.url, {
+      responseType: "stream",
+      onDownloadProgress,
+      authType: AuthType.AccessToken,
+    });
     return response.data;
   }
 
@@ -152,4 +214,10 @@ function extractBearerToken(header: unknown): string {
     throw new Error("Server did not return a reservation token");
   }
   return match[1];
+}
+
+interface TransfersQuery {
+  page: number;
+  /** Only transfers the recipient has not opened yet */
+  unread?: boolean;
 }
