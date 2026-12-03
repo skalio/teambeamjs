@@ -252,7 +252,9 @@ npm install -g skalio/teambeamjs
   - `init` suggests https://account.teambeam.de as the host
   - Breaking changes:
     - requires Node.js 22 or later
-    - `download` prints the paths of the downloaded files on stdout
+    - `download` prints the folder of each downloaded transfer on stdout
+    - `upload` prints every recipient's address and link on stdout, separated by a tab
+    - `download` no longer downloads your own drop transfers unless `--include-sent` is set
     - `transfer.json` holds the transfer in its API v2 form
 - v1.0.1 2025-11-04 Fixed downloading of password-protected transfers.
 - v1.0.0 2025-05-26 Reimplemented the entire tool from scratch using modern TypeScript to support the next generation of the TeamBeam platform.
