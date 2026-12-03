@@ -20,19 +20,19 @@ export async function prepareFiles(
   const temporaryFiles: string[] = [];
   const reservationFiles: ReservationRequestFile[] = [];
 
-  for (var [i, filePath] of filePaths.entries()) {
+  for (const [i, filePath] of filePaths.entries()) {
     if (!fs.existsSync(filePath)) {
       throw new InvalidArgumentError(
         `Provided file does not exist: '${filePath}'`
       );
     }
-    let stat = fs.statSync(filePath);
+    const stat = fs.statSync(filePath);
     if (stat.isDirectory()) {
       const zipPath = await oraPromise(zipService.zipDirectory(filePath), {
         text: `Creating zip file for '${filePath}'...`,
         successText: `Created zip file for '${filePath}'`,
       });
-      let zipStat = fs.statSync(zipPath);
+      const zipStat = fs.statSync(zipPath);
       localFiles.push(zipPath);
       temporaryFiles.push(zipPath);
       reservationFiles.push({

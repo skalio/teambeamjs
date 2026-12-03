@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { AxiosProgressEvent } from "axios";
 import FormData from "form-data";
 import { constants } from "../core/constants.js";
 import {
@@ -109,7 +109,7 @@ class SkpApiV2 {
     startByte: number;
     endByte: number;
     totalBytes: number;
-    onUploadProgress?: (progressEvent: any) => void;
+    onUploadProgress?: (progressEvent: AxiosProgressEvent) => void;
   }): Promise<void> {
     await this.axios.post(
       `/reservations/${handle.reservation.uid}/files/${encodeURIComponent(clientId)}`,
