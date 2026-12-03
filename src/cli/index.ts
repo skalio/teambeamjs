@@ -13,8 +13,11 @@ configureColors();
 
 const program = new Command();
 
-// TODO discuss with Tom which version to use here and in package.json
-program.name("teambeam").description("TeamBeam CLI").version("1.0.0");
+program
+  .name("teambeamjs")
+  .description("TeamBeam CLI")
+  // Unset when running from source
+  .version(typeof __VERSION__ === "undefined" ? "dev" : __VERSION__);
 
 program.helpCommand(false);
 
