@@ -29,7 +29,6 @@ export async function runWithOptionalInterval(
     } catch (error) {
       if (error instanceof UserActionRequiredError) throw error;
       printError(error);
-      console.error();
     }
 
     const spinner = createSpinner(`Next run in ${interval}s...`).start();
