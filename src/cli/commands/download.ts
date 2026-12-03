@@ -96,7 +96,6 @@ export function buildDownloadCommand(config: ConfigService): Command {
             } finally {
               progress.stop();
             }
-            result(filePath);
           }
 
           const updatedTransfer = await apiSkpV2.fetchTransfer(transfer.uid);
@@ -104,7 +103,9 @@ export function buildDownloadCommand(config: ConfigService): Command {
             path.join(transferFolder, "transfer.json"),
             JSON.stringify(updatedTransfer, null, 2)
           );
-          done(`Downloaded transfer ${transfer.uid} into ${transferFolder}`);
+          done(`Downloaded transfer ${transfer.uid}`);
+          // printed once the folder is complete, so scripts can use it at once
+          result(transferFolder);
         }
       });
     });

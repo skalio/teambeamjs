@@ -149,14 +149,19 @@ duplicate names get a number.
 
 #### Output
 
-The path of every downloaded file is printed to stdout, one per line, all other
-output goes to stderr:
+For every downloaded transfer, the path of its folder is printed to stdout, one per line, once the files and
+`transfer.json` are in it. All other output goes to stderr. A script can handle each transfer as soon as it is done:
+
+```console
+$ teambeamjs download --interval 60 | while read -r dir; do ./process.sh "$dir"; done
+```
 
 ```console
 $ teambeamjs download --dir ./inbox --use-filename
 ✔ Found 1 transfer
-./inbox/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8/report.pdf
-✔ Downloaded transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8 into ./inbox/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+Downloading report.pdf |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+✔ Downloaded transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+./inbox/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 ```
 
 #### Transfer metadata
@@ -198,9 +203,10 @@ logs in again with the stored credentials. Only problems you have to fix yoursel
 $ teambeamjs download --interval 30
 [09:41:03]
 ✔ Found 1 transfer
-/Users/me/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8/i1oks3z4tk
-/Users/me/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8/i1oks3z6t1
-✔ Downloaded transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8 into /Users/me/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+Downloading i1oks3z4tk |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+Downloading i1oks3z6t1 |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+✔ Downloaded transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+/Users/me/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 [09:41:39]
 ℹ No new transfers found
 ⠦ Next run in 30s...
