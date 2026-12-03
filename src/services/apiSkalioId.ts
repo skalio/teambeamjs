@@ -14,6 +14,7 @@ import { AuthManager } from "./auth/authManager.js";
 import { createAuthRetryInterceptor } from "./auth/authRetryInterceptor.js";
 import { createAuthTokenInjectorInterceptor } from "./auth/authTokenInjector.js";
 import type { TokenClient } from "./auth/tokenClient.js";
+import { UserActionRequiredError } from "../utils/errors.js";
 import { determineToken, jwtDecode } from "../utils/jwt.js";
 import { generateTotpCode } from "../utils/totp.js";
 import { ConfigService } from "./config.js";
@@ -66,10 +67,17 @@ async function login(config: ConfigService): Promise<void> {
     }
     config.set({ idToken: token });
   } catch (error) {
+    // a network problem or server error may pass, so let callers try again
+    if (
+      isAxiosError(error) &&
+      (!error.response || error.response.status >= 500)
+    ) {
+      throw error;
+    }
     const reason = isAxiosError(error)
       ? (error.response?.data?.error?.message ?? error.message)
       : (error as Error).message;
-    throw new Error(
+    throw new UserActionRequiredError(
       `Your login has expired and logging in again failed (${reason}), run 'teambeamjs init' to log in again`
     );
   }
