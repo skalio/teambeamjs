@@ -1,12 +1,15 @@
 import { Command } from "@commander-js/extra-typings";
 import { config } from "../services/config.js";
 import { printError } from "../utils/errors.js";
+import { configureColors } from "../utils/ui.js";
 import { buildCopyCommand } from "./commands/copy.js";
 import { addDebugCommands } from "./commands/debug.js";
 import { buildDropCommand } from "./commands/drop.js";
 import { buildDownloadCommand } from "./commands/download.js";
 import { buildInitCommand } from "./commands/init.js";
 import { buildUploadCommand } from "./commands/upload.js";
+
+configureColors();
 
 const program = new Command();
 

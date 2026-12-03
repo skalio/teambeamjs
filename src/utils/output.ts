@@ -1,4 +1,5 @@
-
+import colors from "ansi-colors";
+import { status } from "./ui.js";
 
 export function logTime() {
   const now = new Date();
@@ -8,5 +9,5 @@ export function logTime() {
     minute: "2-digit",
     second: "2-digit",
   });
-  console.log(`[${time}]`);
+  status(colors.dim(`[${time}]`));
 }

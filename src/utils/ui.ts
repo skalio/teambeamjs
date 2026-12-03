@@ -1,5 +1,6 @@
 import colors from "ansi-colors";
 import cliProgress from "cli-progress";
+import { symbols } from "./symbols.js";
 
 /**
  * Output rules shared by all commands: a command's result goes to stdout,
@@ -20,6 +21,16 @@ export function configureColors(): void {
 /** A status line for the user, never part of the result. */
 export function status(message = ""): void {
   console.error(message);
+}
+
+/** A finished step, in the same look as a finished spinner. */
+export function done(message: string): void {
+  status(`${colors.green(symbols.tick)} ${message}`);
+}
+
+/** A note on the side, in the same look as a spinner's info line. */
+export function info(message: string): void {
+  status(`${colors.blue(symbols.info)} ${message}`);
 }
 
 /** The command's result, for scripts to read. */
