@@ -123,17 +123,11 @@ async function fetchTransfersToDownload(
   if (includeSent) {
     const groups: TransferGroup[] = [];
     for (let page = 0, hasMore = true; hasMore; page++) {
-      const result = await apiSkpV2.fetchTransfers("sent", { page });
+      const result = await apiSkpV2.fetchTransfers("sent", { page, unread });
       groups.push(...result.transfers);
       hasMore = result.hasMore;
     }
-    // A sent transfer counts as unread until its recipient opened it.
-    // Transfers to yourself are in both lists.
-    const received = new Set(transfers.map((transfer) => transfer.uid));
-    const recipients = groups
-      .flatMap((group) => group.recipients)
-      .filter((recipient) => includeOld || recipient.accessedAt === null)
-      .filter((recipient) => !received.has(recipient.transferUid));
+    const recipients = groups.flatMap((group) => group.recipients);
     for (const recipient of recipients) {
       transfers.push(await apiSkpV2.fetchTransfer(recipient.transferUid));
     }
