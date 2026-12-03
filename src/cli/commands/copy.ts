@@ -28,7 +28,7 @@ export function buildCopyCommand(config: ConfigService): Command {
 
       await runWithOptionalInterval(interval, async () => {
         console.log(`${coloredSymbols.stepPrefix} Fetching transfers...`);
-        var transfers = await apiSkp.fetchTransfers({
+        let transfers = await apiSkp.fetchTransfers({
           location: "received",
         });
 

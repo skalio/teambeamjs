@@ -169,7 +169,7 @@ async function promptRecipientsOfType(type: RecipientType): Promise<string[]> {
     return [];
   }
 
-  let recipients: string[] = [];
+  const recipients: string[] = [];
   while (true) {
     const { email } = await inquirer.prompt([
       {

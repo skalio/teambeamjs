@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { AxiosError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedRequestConfig } from "../../../src/services/auth/authAwareAxios.js";
 import { AuthType } from "../../../src/services/auth/authAwareAxios.js";
@@ -13,12 +13,12 @@ const mockAccessToken = "mock-access-token";
 function createError(
   config: Partial<AuthenticatedRequestConfig>,
   status = 401
-): any {
+): AxiosError {
   return {
     config,
     response: { status },
     isAxiosError: true,
-  };
+  } as unknown as AxiosError;
 }
 
 describe("createAuthRetryInterceptor", () => {

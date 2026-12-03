@@ -1,3 +1,5 @@
+// Mirrors the axios method signatures, which use `any`.
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { AxiosInstance, AxiosRequestConfig, AxiosResponse } from "axios";
 
 /**

@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { AxiosProgressEvent } from "axios";
 import FormData from "form-data";
 import { Readable } from "stream";
 import { constants } from "../core/constants.js";
@@ -91,7 +91,7 @@ class SkpApi {
     endByte?: number;
     formData?: FormData;
     totalBytes?: number;
-    onUploadProgress?: (progressEvent: any) => void;
+    onUploadProgress?: (progressEvent: AxiosProgressEvent) => void;
   }): Promise<UploadInfo> {
     let contentRange;
     if (
@@ -171,7 +171,7 @@ class SkpApi {
     onUploadProgress,
   }: {
     file: TransferFile;
-    onUploadProgress?: (progressEvent: any) => void;
+    onUploadProgress?: (progressEvent: AxiosProgressEvent) => void;
   }): Promise<Readable> {
     const response = await this.axios.get<Readable>(file.url, {
       responseType: "stream",

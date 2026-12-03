@@ -134,14 +134,14 @@ export function addDebugCommands(program: Command) {
         );
       } else {
         console.log(colors.cyanBright("Current Config:"));
-        console.log(JSON.stringify(conf, null, 2), "\n");
+        console.log(JSON.stringify(hideSecrets(conf), null, 2), "\n");
 
         if (conf.idToken) {
           try {
             const decoded = jwtDecode(conf.idToken);
             console.log(colors.cyanBright("Decoded ID Token Claims:"));
             console.log(JSON.stringify(decoded, null, 2), "\n");
-          } catch (e) {
+          } catch {
             console.log(colors.red("Failed to decode ID token."));
           }
         }
@@ -183,5 +183,16 @@ export function addDebugCommands(program: Command) {
 
   [tmpBase, fun, configBase].forEach((cmd) =>
     program.addCommand(cmd, { hidden: true })
+  );
+}
+
+const secretKeys = ["password", "otp", "idToken"];
+
+function hideSecrets(values: object): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      secretKeys.includes(key) && value ? "(hidden)" : value,
+    ])
   );
 }

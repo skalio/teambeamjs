@@ -43,7 +43,7 @@ export class TransferUploadService {
 
     const pushProgress = (uploadedBytes: number, startByte: number) => {
       currentUploadSize = completedUploadSize + startByte + uploadedBytes;
-      let uploadProgress: number = Math.floor(
+      const uploadProgress: number = Math.floor(
         (currentUploadSize / totalFilesSize) * 100
       );
       onProgress(Math.min(uploadProgress, 100));
