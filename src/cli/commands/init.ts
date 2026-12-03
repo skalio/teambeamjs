@@ -1,5 +1,4 @@
 import { Command } from "@commander-js/extra-typings";
-import colors from "ansi-colors";
 import { z } from "zod";
 import { constants } from "../../core/constants.js";
 import { SkalioIdEnvironment } from "../../entities/skalioId.js";
@@ -8,8 +7,8 @@ import { createSkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
 import { getOrPromptInput, getOrPromptSecret } from "../../utils/input.js";
 import { determineToken, jwtDecode } from "../../utils/jwt.js";
-import { coloredSymbols } from "../../utils/symbols.js";
 import { generateTotpCode } from "../../utils/totp.js";
+import { done, info } from "../../utils/ui.js";
 
 export function buildInitCommand(config: ConfigService): Command {
   return new Command("init")
@@ -132,11 +131,8 @@ export function buildInitCommand(config: ConfigService): Command {
             "StateError: should have obtained either ID- or MFA token by now"
           );
         } else {
-          console.log(
-            coloredSymbols.info +
-              colors.yellow(
-                ` OTP secret '${options.otp}' provided but not needed for account '${email}', ignoring\n`
-              )
+          info(
+            `OTP secret provided but not needed for account '${email}', ignoring it`
           );
         }
       }
@@ -177,13 +173,9 @@ export function buildInitCommand(config: ConfigService): Command {
 
       if (idToken === null)
         throw new Error("StateError: should have obtained idToken by now");
-      console.log(
-        `${coloredSymbols.stepDone} ${colors.green("Successfully logged in")}`
-      );
+      done("Logged in");
 
       config.set({ host, email, password, idToken, otp });
-      console.log(
-        `${coloredSymbols.stepDone} ${colors.green("Config has been saved")} at ${colors.italic(config["store"].path)}`
-      );
+      done(`Saved the config at ${config["store"].path}`);
     });
 }

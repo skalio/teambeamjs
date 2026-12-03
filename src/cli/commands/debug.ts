@@ -7,6 +7,7 @@ import { config } from "../../services/config.js";
 import { jwtDecode } from "../../utils/jwt.js";
 import { coloredSymbols } from "../../utils/symbols.js";
 import { getTmpDir } from "../../utils/tmpDir.js";
+import { info } from "../../utils/ui.js";
 
 export function addDebugCommands(program: Command) {
   const tmpDir = getTmpDir();
@@ -24,45 +25,22 @@ export function addDebugCommands(program: Command) {
     .command("clean")
     .description("Remove all leftover temporary files")
     .action(async () => {
-      console.log(coloredSymbols.stepPrefix);
-      console.log(
-        `${coloredSymbols.stepInfo} Clearing temporary files in ${tmpDir}`
-      );
-      console.log(coloredSymbols.stepGap);
-
-      if (!(await fs.pathExists(tmpDir))) {
-        console.log(
-          `${coloredSymbols.info} No temporary files found. Nothing to clean.`
-        );
-        console.log(coloredSymbols.stepSuffix);
-        return;
-      }
-
-      const files = await fs.readdir(tmpDir);
-
+      const files = (await fs.pathExists(tmpDir))
+        ? await fs.readdir(tmpDir)
+        : [];
       if (files.length === 0) {
-        console.log(
-          `${coloredSymbols.info} No temporary files found. Nothing to clean.`
-        );
-        console.log(coloredSymbols.stepSuffix);
+        info(`No temporary files in ${tmpDir}`);
         return;
       }
 
-      const spinner = ora(
-        `Found ${files.length} temporary file(s). Cleaning up...`
-      );
+      const spinner = ora(`Removing ${files.length} temporary file(s)...`);
       spinner.start();
-
       for (const file of files) {
-        const fullPath = `${tmpDir}/${file}`;
-        await fs.remove(fullPath);
+        await fs.remove(`${tmpDir}/${file}`);
       }
-
       spinner.succeed(
-        `Successfully cleaned temporary directory by removing ${files.length} files.`
+        `Removed ${files.length} temporary file(s) from ${tmpDir}`
       );
-
-      console.log(coloredSymbols.stepSuffix);
     });
 
   const l = Buffer.from("dGVhbWJlYW1qcw==", "base64").toString();
