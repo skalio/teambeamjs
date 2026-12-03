@@ -3,29 +3,19 @@ import {
   InvalidOptionArgumentError,
 } from "@commander-js/extra-typings";
 import colors from "ansi-colors";
-import cliProgress from "cli-progress";
-import fs from "fs-extra";
-import ora from "ora";
 import { z } from "zod";
-import {
-  ReservationRequest,
-  TransferProtection,
-  TransferReceiver,
-} from "../../entities/skp.js";
-import { createSkpApi } from "../../services/apiSkp.js";
+import { TransferReceiver } from "../../entities/skp.js";
+import { createSkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
-import { TransferUploadService } from "../../services/transferUpload.js";
-import { ZipService } from "../../services/zip.js";
 import { mapRecipients } from "../../utils/entities.js";
-import { prepareFiles } from "../../utils/files.js";
 import {
   getOrPromptEditor,
   getOrPromptInput,
-  getOrPromptSecret,
   getOrPromptTtl,
   promptRecipients,
 } from "../../utils/input.js";
-import { coloredSymbols, symbols } from "../../utils/symbols.js";
+import { coloredSymbols } from "../../utils/symbols.js";
+import { resolveTransferPassword, sendTransfer } from "../sendTransfer.js";
 
 export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
   return new Command("upload")
@@ -40,141 +30,65 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
     .argument("<files...>", "Files of the transfer")
     .action(async (args, options) => {
       config.assertFullyConfigured();
-      
-      const apiSkp = createSkpApi(config);
-      const zipService = new ZipService();
-      const uploadService = new TransferUploadService(apiSkp);
 
-      const { localFiles, temporaryFiles, reservationFiles } =
-        await prepareFiles(args, zipService);
+      const apiSkpV2 = createSkpApiV2(config);
 
-      const cleanup = async () => {
-        for (const tempFile of temporaryFiles) {
-          await fs.remove(tempFile);
-        }
-      };
-
-      process.on("SIGINT", async () => {
-        await cleanup();
-        process.exit(1);
-      });
-
-      try {
-        const recipients = [
-          ...prepareFlagRecipients({
+      const { transfers } = await sendTransfer({
+        apiSkpV2,
+        paths: args,
+        createReservation: () => apiSkpV2.createP2pReservation(),
+        collectDetails: async () => {
+          const recipients = prepareFlagRecipients({
             to: options.to,
             cc: options.cc,
             bcc: options.bcc,
-          }),
-        ];
+          });
+          if (recipients.length == 0) {
+            recipients.push(...(await promptRecipients()));
+          }
 
-        if (recipients.length == 0) {
-          const recipientsInput = await promptRecipients();
-          recipients.push(...recipientsInput);
-        }
+          const subject = await getOrPromptInput({
+            key: "subject",
+            message: "Subject:",
+            flagValue: options.subject,
+          });
 
-        const subject = await getOrPromptInput({
-          key: "subject",
-          message: "Subject:",
-          flagValue: options.subject,
-        });
+          const message = await getOrPromptEditor({
+            key: "message",
+            message: "Message:",
+            flagValue: options.message,
+          });
 
-        const message = await getOrPromptEditor({
-          key: "message",
-          message: "Message:",
-          flagValue: options.message,
-        });
+          const environment = await apiSkpV2.fetchEnvironment();
 
-        const { default: ttlDefault, values: ttlValues } = (
-          await apiSkp.fetchEnvironment()
-        ).expiration;
+          const ttl = await getOrPromptTtl({
+            flagValue: options.ttl,
+            defaultValue: environment.defaultTtl,
+            values: environment.availableTtl,
+          });
 
-        const ttl = await getOrPromptTtl({
-          flagValue: options.ttl,
-          defaultValue: ttlDefault,
-          values: ttlValues,
-        });
+          const password = await resolveTransferPassword(
+            options.password,
+            environment.requiredProtectionLevel === "password"
+          );
 
-        const transferPassword: string | undefined =
-          options.password === undefined
-            ? undefined
-            : options.password === true
-              ? await getOrPromptSecret({
-                  key: "password",
-                  message: "Transfer password: ",
-                  validate: (input) => {
-                    if (input.length <= 0)
-                      return "Please provide a transfer password";
-                    return true;
-                  },
-                })
-              : options.password;
+          return {
+            recipients: recipients.map(({ email, type }) => ({
+              email,
+              destinationType: type,
+            })),
+            subject,
+            message,
+            ttl,
+            ...(password ? { protection: "password", password } : {}),
+          };
+        },
+      });
 
-        const protection: TransferProtection | undefined = transferPassword
-          ? { enabled: true, key: transferPassword }
-          : undefined;
-
-        const reservationRequest: ReservationRequest = {
-          receivers: recipients,
-          subject: subject,
-          description: message,
-          protection: protection,
-          ttl: ttl,
-          files: reservationFiles,
-        };
-
-        const progressBar = new cliProgress.SingleBar(
-          {
-            format:
-              "{prefix} Transfer upload |" +
-              colors.cyan("{bar}") +
-              "| {percentage}%",
-          },
-          cliProgress.Presets.rect
-        );
-        const spinnerCreate = ora({
-          text: "Creating reservation...",
-          isEnabled: false,
-          isSilent: true,
-        });
-        const spinnerConfirm = ora({
-          text: "Confirming reservation...",
-          isEnabled: false,
-          isSilent: true,
-        });
-
-        spinnerCreate.start();
-
-        const result = await uploadService.uploadTransfer({
-          filePaths: localFiles,
-          reservationRequest: reservationRequest,
-          onProgress: (progress) => {
-            progressBar.update(progress, {
-              prefix:
-                progress === 100 ? coloredSymbols.tick : symbols.triangleRight,
-            });
-          },
-          onReservationCreated: () => {
-            spinnerCreate.succeed("Created reservation");
-            progressBar.start(100, 0, { prefix: symbols.triangleRight });
-          },
-          onReservationConfirm: () => {
-            progressBar.stop();
-            spinnerConfirm.start();
-          },
-        });
-
-        spinnerConfirm!.succeed("Confirmed reservation");
-
-        console.error(
-          `${coloredSymbols.tick} ${colors.green.bold("Successfully uploaded transfer")}`
-        );
-        console.log(
-          `${config.get("host")}/transfer/get/${result.result[0].recipientId}`
-        );
-      } finally {
-        await cleanup();
-      }
+      console.error(
+        `${coloredSymbols.tick} ${colors.green.bold("Successfully uploaded transfer")}`
+      );
+      console.log(`${config.get("host")}/transfer/get/${transfers[0].uid}`);
     });
 }
 
