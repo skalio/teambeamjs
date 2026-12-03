@@ -14,6 +14,7 @@ import {
   displayPath,
   endFrameWithResult,
   startFrame,
+  progressLabels,
   startProgress,
   status,
 } from "../../utils/ui.js";
@@ -87,10 +88,13 @@ export function buildDownloadCommand(config: ConfigService): Command {
               )
             : transfer.objects.map((object) => object.uid);
 
+          const labels = progressLabels(
+            fileNames.map((fileName) => `File ${fileName}`)
+          );
           for (const [index, object] of transfer.objects.entries()) {
             const filePath = path.join(transferFolder, fileNames[index]);
             const progress = startProgress({
-              label: `File ${fileNames[index]}`,
+              label: labels[index],
               total: object.contentLength,
             });
             try {
