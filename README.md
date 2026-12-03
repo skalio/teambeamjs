@@ -143,7 +143,21 @@ problems and leads to unique filenames. The intended filename, as specified
 by the uploader, can be looked up in the transfer's metadata JSON object
 `transfer.json`.
 
-Set the flag `--use-filename` to instead use the original filenames.
+Set the flag `--use-filename` to instead use the original filenames. Path
+parts and characters that are not allowed in file names are replaced, and
+duplicate names get a number.
+
+#### Output
+
+The path of every downloaded file is printed to stdout, one per line, all other
+output goes to stderr:
+
+```console
+$ teambeamjs download --dir ./inbox --use-filename
+✔ Found 1 transfer
+./inbox/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8/report.pdf
+✔ Downloaded transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8 into ./inbox/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+```
 
 #### Transfer metadata
 
@@ -157,13 +171,9 @@ This command can be used to copy received transfer into a TeamBeam Transfer arch
 
 ```console
 $ teambeamjs copy --folder 4711
-┌ Fetching transfers...
-◆ Found 3 transfers to copy
-│
-│ Copying into archive folder 4711...
-◆ [████████████████████████████████████████] 3/3 transfers
-│
-└ Done!
+✔ Found 3 transfers to copy
+Copying into archive folder 4711 |████████████████████████████████████████| 3/3
+✔ Copied 3 transfers into archive folder 4711
 ```
 
 ## Documentation
@@ -174,44 +184,33 @@ $ teambeamjs copy --folder 4711
 credentials to interact with the TeamBeam system.
 
 > [!IMPORTANT]
-> Make sure to protect the file as it contains sensitive credentials.
+> The file contains sensitive credentials. `teambeamjs` makes it readable only by your user.
 
 ### Run command in a loop
 
 You can provide the `--interval <delay>` option on the `download` or `copy` command run it in an endless loop with `<delay>` seconds in between each run.
 This loop can be exited by using <kbd>Ctrl</kbd> + <kbd>C</kbd> or by manually killing `teambeamjs`'s process.
 
+A failed run is reported and the loop carries on with the next one. When the login has expired, `teambeamjs`
+logs in again with the stored credentials. Only problems you have to fix yourself, like a changed password, end the loop.
+
 ```console
 $ teambeamjs download --interval 30
 [09:41:03]
-▷ Fetching transfers...
-▶ 1 transfer found. Downloading...
-
-┌ Transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
-│
-◆ File i1oks3z4tk |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-◆ File i1oks3z6t1 |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-◆ File i1oks3z6tm |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-│
-└ Done!
-
-
+✔ Found 1 transfer
+/Users/me/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8/i1oks3z4tk
+/Users/me/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8/i1oks3z6t1
+✔ Downloaded transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8 into /Users/me/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 [09:41:39]
-▷ Fetching transfers...
-▶ No new transfers found
-
-[09:42:09]
-▷ Fetching transfers...
-▶ 1 transfer found. Downloading...
-
-┌ Transfer 219wfpzuy5iozoyoe3yyraug3xi2r6ab0vbposct
-│
-◆ File b9bct3z7tp |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-│
-└ Done!
-
+ℹ No new transfers found
 ⠦ Next run in 30s...
 ```
+
+### Scripting
+
+`teambeamjs` prints a command's result to stdout and everything else (status, progress, prompts, errors) to stderr.
+Without a terminal it asks for nothing: missing values make it stop with the flag to pass, and colors and progress bars
+are turned off. Colors can also be turned off with `NO_COLOR=1`.
 
 ### Updates
 
