@@ -21,14 +21,17 @@ import {
 import { AuthManager } from "./auth/authManager.js";
 import { createAuthRetryInterceptor } from "./auth/authRetryInterceptor.js";
 import { createAuthTokenInjectorInterceptor } from "./auth/authTokenInjector.js";
+import { loginAgain } from "./apiSkalioId.js";
 import { ConfigService } from "./config.js";
 
 export function createSkpApiV2(
   config: ConfigService,
   overrideHost?: string
 ): SkpApiV2 {
-  return new SkpApiV2(overrideHost ?? config.get("host")!, () =>
-    config.get("idToken")!
+  return new SkpApiV2(
+    overrideHost ?? config.get("host")!,
+    () => config.get("idToken")!,
+    overrideHost ? undefined : () => loginAgain(config)
   );
 }
 
@@ -43,11 +46,15 @@ export type { SkpApiV2 };
 class SkpApiV2 {
   private readonly axios: AuthAwareAxiosInstance;
 
-  constructor(host: string, getIdToken: () => string | undefined) {
+  constructor(
+    host: string,
+    getIdToken: () => string | undefined,
+    renewIdToken?: () => Promise<void>
+  ) {
     const baseURL = `${host}${constants.basePathSkpV2}`;
 
     const tokenClient = new SkpTokenClient(baseURL);
-    const authManager = new AuthManager(getIdToken, tokenClient);
+    const authManager = new AuthManager(getIdToken, tokenClient, renewIdToken);
 
     this.axios = axios.create({ baseURL }) as AuthAwareAxiosInstance;
     this.axios.interceptors.request.use(
