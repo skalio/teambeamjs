@@ -23,7 +23,7 @@ export function buildDownloadCommand(config: ConfigService): Command {
       "Run in loop, with delay of <interval> seconds between checks",
       parsePositiveInteger
     )
-    .option("-O, --include-old", "Download previously transfers as well", false)
+    .option("-O, --include-old", "Download already opened transfers as well", false)
     .option("-S, --include-sent", "Download sent transfers as well", false)
     .option(
       "-F, --use-filename",
