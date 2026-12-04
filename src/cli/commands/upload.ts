@@ -2,11 +2,11 @@ import {
   Command,
   InvalidOptionArgumentError,
 } from "@commander-js/extra-typings";
-import colors from "ansi-colors";
 import { z } from "zod";
 import { TransferReceiver } from "../../entities/skp.js";
 import { createSkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
+import { parsePositiveInteger } from "../../utils/options.js";
 import { mapRecipients } from "../../utils/entities.js";
 import {
   getOrPromptEditor,
@@ -14,7 +14,7 @@ import {
   getOrPromptTtl,
   promptRecipients,
 } from "../../utils/input.js";
-import { coloredSymbols } from "../../utils/symbols.js";
+import { endFrameWithResult } from "../../utils/ui.js";
 import { resolveTransferPassword, sendTransfer } from "../sendTransfer.js";
 
 export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
@@ -25,7 +25,7 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
     .option("-B, --bcc <emails...>", "Recipients in blind copy")
     .option("-s, --subject <subject>", "Transfer subject")
     .option("-m, --message <message>", "Transfer message")
-    .option("-t, --ttl <ttl>", "Time to live in days", parseInt)
+    .option("-t, --ttl <ttl>", "Time to live in days", parsePositiveInteger)
     .option("-P, --password [password]", "Transfer password")
     .argument("<files...>", "Files of the transfer")
     .action(async (args, options) => {
@@ -83,12 +83,33 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
             ...(password ? { protection: "password", password } : {}),
           };
         },
+        frameTitle: ({ recipients = [] }) =>
+          recipients.length === 1
+            ? `Transfer to ${recipients[0].email}`
+            : `Transfer to ${recipients.length} recipients`,
       });
 
-      console.error(
-        `${coloredSymbols.tick} ${colors.green.bold("Successfully uploaded transfer")}`
-      );
-      console.log(`${config.get("host")}/transfer/get/${transfers[0].uid}`);
+      // every recipient gets their own transfer and link
+      const links: { address: string; link: string }[] = [];
+      for (const { uid } of transfers) {
+        const { recipientAddress } = await apiSkpV2.fetchTransfer(uid);
+        links.push({
+          address: recipientAddress,
+          link: `${config.get("host")}/transfer/get/${uid}`,
+        });
+      }
+      const width = Math.max(...links.map(({ address }) => address.length));
+      endFrameWithResult({
+        summary:
+          links.length === 1 ? "Sent to" : `Sent to ${links.length} recipients`,
+        results: links.map(({ address, link }) => `${address}\t${link}`),
+        display:
+          links.length === 1
+            ? [`${links[0].address}: ${links[0].link}`]
+            : links.map(
+                ({ address, link }) => `${address.padEnd(width)}  ${link}`
+              ),
+      });
     });
 }
 

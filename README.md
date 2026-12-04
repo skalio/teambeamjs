@@ -47,8 +47,13 @@ $ teambeamjs init
 ✔ API Host: https://account.teambeam.de
 ✔ Email: bob@example.org
 ✔ Password: *******
-✔ Successfully logged in
-✔ Config has been saved at /foo/bar/teambeamjs-nodejs/config.json
+
+┌ Login at https://account.teambeam.de
+│
+◆ Logged in as bob@example.org
+◆ Saved the config at ~/Library/Preferences/teambeamjs-nodejs/config.json
+│
+└ Done!
 ```
 
 If your account is protected by multi-factor authentication (MFA), you will also be prompted to enter your OTP secret. This is a short string used to generate time-based one-time passwords (TOTP), which can typically be found or exported from your authenticator app (such as Google Authenticator, 1Password, or similar). The secret is also briefly shown during the initial MFA setup in the TeamBeam web app and can be copied from there.
@@ -62,36 +67,46 @@ as arguments. The command will automatically zip folders before uploading.
 
 ```console
 $ teambeamjs upload --to alice@example.com --message "Hello Alice, have a look at these pictures and videos. Aren't they gorgeous? Cheers, Bob" ./videos/ DSC01472.jpg DSC01473.jpg
-✔ Created zip file for './videos/'
 ✔ Subject: Pics from yesterday
 ✔ TTL: 14 days
-✔ Transfer upload |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-✔ Successfully uploaded transfer
-https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+
+┌ Transfer to alice@example.com
+│
+◆ Created zip file for './videos/'
+◆ Created reservation
+◆ Uploading |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+│
+└ Sent to alice@example.com: https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 ```
 
-Only the link is printed to stdout, all other output goes to stderr.
+Every recipient gets their own link. When the output is piped or captured, one line per recipient is printed to
+stdout: the email address and the link, separated by a tab. `cut -f2` keeps only the links:
+
+```console
+$ teambeamjs upload --to alice@example.com --to bob@example.com --subject "Pics" --message "" photo.jpg | cut -f2
+https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
+https://account.teambeam.de/transfer/get/9xq2mvn4ke7c1hzoa0tw
+```
 
 Or you can download transfers:
 
 ```console
 $ teambeamjs download --include-sent --use-filename
-▷ Fetching transfers...
-▶ 2 transfers found. Downloading...
+✔ Found 2 transfers
 
 ┌ Transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 │
 ◆ File DSC01472.jpg |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 ◆ File DSC01473.jpg |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 │
-└ Done!
+└ Saved to ~/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 
 ┌ Transfer 219wfpzuy5iozoyoe3yyraug3xi2r6ab0vbposct
 │
 ◆ File DSC01540.jpg |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 ◆ File DSC01541.jpg |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 │
-└ Done!
+└ Saved to ~/Downloads/transfers/219wfpzuy5iozoyoe3yyraug3xi2r6ab0vbposct
 ```
 
 ### `drop`
@@ -100,19 +115,22 @@ A drop transfer has no recipients, subject or message. TeamBeam does not notify 
 
 ```console
 $ teambeamjs drop report.pdf ./photos/
-✔ Created zip file for './photos/'
-✔ Created drop reservation
-✔ Transfer upload |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-✔ Successfully created drop transfer
-https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
-  Expires on 2026-10-27 (14 days)
+
+┌ Drop transfer
+│
+◆ Created zip file for './photos/'
+◆ Created reservation
+◆ Uploading |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+ℹ Expires on 2026-10-27 (14 days)
+│
+└ Link: https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 ```
 
 Use `--password` (or `-P`) to protect the transfer with a password. Without a value, you are prompted for it. If the server requires a transfer password and none was given, you are prompted as well.
 
 The expiration time is set by the server and cannot be chosen.
 
-Only the link is printed to stdout, all other output goes to stderr. This makes it easy to use the link in scripts:
+When the output is piped or captured, only the link is printed to stdout. This makes it easy to use the link in scripts:
 
 ```console
 $ LINK=$(teambeamjs drop --password "$SECRET" report.pdf)
@@ -143,7 +161,19 @@ problems and leads to unique filenames. The intended filename, as specified
 by the uploader, can be looked up in the transfer's metadata JSON object
 `transfer.json`.
 
-Set the flag `--use-filename` to instead use the original filenames.
+Set the flag `--use-filename` to instead use the original filenames. Path
+parts and characters that are not allowed in file names are replaced, and
+duplicate names get a number.
+
+#### Output
+
+In a terminal, the closing line of each transfer shows the folder it was saved to. When the output is piped or
+captured, the absolute path of each folder is printed to stdout instead, one per line, once the files and
+`transfer.json` are in it. A script can handle each transfer as soon as it is done:
+
+```console
+$ teambeamjs download --interval 60 | while read -r dir; do ./process.sh "$dir"; done
+```
 
 #### Transfer metadata
 
@@ -157,11 +187,11 @@ This command can be used to copy received transfer into a TeamBeam Transfer arch
 
 ```console
 $ teambeamjs copy --folder 4711
-┌ Fetching transfers...
-◆ Found 3 transfers to copy
+✔ Found 3 transfers to copy
+
+┌ Copy into archive folder 4711
 │
-│ Copying into archive folder 4711...
-◆ [████████████████████████████████████████] 3/3 transfers
+◆ Copying |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 3/3
 │
 └ Done!
 ```
@@ -174,44 +204,43 @@ $ teambeamjs copy --folder 4711
 credentials to interact with the TeamBeam system.
 
 > [!IMPORTANT]
-> Make sure to protect the file as it contains sensitive credentials.
+> The file contains sensitive credentials. `teambeamjs` makes it readable only by your user.
 
 ### Run command in a loop
 
 You can provide the `--interval <delay>` option on the `download` or `copy` command run it in an endless loop with `<delay>` seconds in between each run.
 This loop can be exited by using <kbd>Ctrl</kbd> + <kbd>C</kbd> or by manually killing `teambeamjs`'s process.
 
+A failed run is reported and the loop carries on with the next one. When the login has expired, `teambeamjs`
+logs in again with the stored credentials. Only problems you have to fix yourself, like a changed password, end the loop.
+
 ```console
 $ teambeamjs download --interval 30
 [09:41:03]
-▷ Fetching transfers...
-▶ 1 transfer found. Downloading...
+✔ Found 1 transfer
 
 ┌ Transfer 2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 │
 ◆ File i1oks3z4tk |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 ◆ File i1oks3z6t1 |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-◆ File i1oks3z6tm |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 │
-└ Done!
-
+└ Saved to ~/Downloads/transfers/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 
 [09:41:39]
-▷ Fetching transfers...
-▶ No new transfers found
-
-[09:42:09]
-▷ Fetching transfers...
-▶ 1 transfer found. Downloading...
-
-┌ Transfer 219wfpzuy5iozoyoe3yyraug3xi2r6ab0vbposct
-│
-◆ File b9bct3z7tp |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-│
-└ Done!
-
+ℹ No new transfers found
 ⠦ Next run in 30s...
 ```
+
+### Scripting
+
+`teambeamjs` prints a command's result to stdout and everything else (status, progress, prompts, errors) to stderr.
+In a terminal, the result is shown in the last line of the output, like `└ Link: https://…`. When stdout is piped or
+captured, it gets the plain result instead: one link, address and link, or folder path per line, with nothing around
+it. If a step fails, the output ends with `└ Failed` and the error, and the exit code is not 0. Ctrl+C ends it with
+`└ Cancelled` when a step is running.
+
+Without a terminal it asks for nothing: missing values make it stop with the flag to pass, and colors and progress bars
+are turned off. Colors can also be turned off with `NO_COLOR=1`.
 
 ### Updates
 

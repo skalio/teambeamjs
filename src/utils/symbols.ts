@@ -38,18 +38,31 @@ export const symbols = {
   oneNinth: "⅑",
   oneTenth: "⅒",
   fullHeightBar: "│",
+  frameStart: "┌",
+  frameGap: "│",
+  frameEnd: "└",
+  stepActive: "◇",
+  stepDone: "◆",
 };
 
+/** Colored at use, so they follow the color setting made at startup. */
 export const coloredSymbols = {
-  tick: colors.green("✔"),
-  info: colors.yellow("▶"),
-  warning: colors.red.bold("⚠"),
-  cross: colors.red.bold("✘"),
-  stepPrefix: "┌",
-  stepInfo: "◇",
-  stepGap: "│",
-  stepActive: colors.cyan("◇"),
-  stepSuccess: colors.green("◆"),
-  stepDone: colors.green("✔"),
-  stepSuffix: "└",
+  get tick() {
+    return colors.green(symbols.tick);
+  },
+  get info() {
+    return colors.blue(symbols.info);
+  },
+  get warning() {
+    return colors.yellow(symbols.warning);
+  },
+  get cross() {
+    return colors.red(symbols.cross);
+  },
+  get stepActive() {
+    return colors.cyan(symbols.stepActive);
+  },
+  get stepDone() {
+    return colors.green(symbols.stepDone);
+  },
 };

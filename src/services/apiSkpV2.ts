@@ -21,14 +21,17 @@ import {
 import { AuthManager } from "./auth/authManager.js";
 import { createAuthRetryInterceptor } from "./auth/authRetryInterceptor.js";
 import { createAuthTokenInjectorInterceptor } from "./auth/authTokenInjector.js";
+import { loginAgain } from "./apiSkalioId.js";
 import { ConfigService } from "./config.js";
 
 export function createSkpApiV2(
   config: ConfigService,
   overrideHost?: string
 ): SkpApiV2 {
-  return new SkpApiV2(overrideHost ?? config.get("host")!, () =>
-    config.get("idToken")!
+  return new SkpApiV2(
+    overrideHost ?? config.get("host")!,
+    () => config.get("idToken")!,
+    overrideHost ? undefined : () => loginAgain(config)
   );
 }
 
@@ -43,11 +46,15 @@ export type { SkpApiV2 };
 class SkpApiV2 {
   private readonly axios: AuthAwareAxiosInstance;
 
-  constructor(host: string, getIdToken: () => string | undefined) {
+  constructor(
+    host: string,
+    getIdToken: () => string | undefined,
+    renewIdToken?: () => Promise<void>
+  ) {
     const baseURL = `${host}${constants.basePathSkpV2}`;
 
     const tokenClient = new SkpTokenClient(baseURL);
-    const authManager = new AuthManager(getIdToken, tokenClient);
+    const authManager = new AuthManager(getIdToken, tokenClient, renewIdToken);
 
     this.axios = axios.create({ baseURL }) as AuthAwareAxiosInstance;
     this.axios.interceptors.request.use(
@@ -145,6 +152,10 @@ class SkpApiV2 {
   ): Promise<TransfersPage<TransferGroup>>;
   async fetchTransfers(
     list: "received" | "sent",
+    params: TransfersQuery
+  ): Promise<TransfersPage<Transfer | TransferGroup>>;
+  async fetchTransfers(
+    list: "received" | "sent",
     { page, unread }: TransfersQuery
   ): Promise<TransfersPage<Transfer | TransferGroup>> {
     const response = await this.axios.get<
@@ -154,6 +165,32 @@ class SkpApiV2 {
       authType: AuthType.AccessToken,
     });
     return response.data;
+  }
+
+  /**
+   * Fetches all pages of a transfer list. `onPage` is called after each page
+   * with the number of pages loaded and the page count.
+   */
+  async fetchAllTransfers(
+    list: "received",
+    query: AllTransfersQuery
+  ): Promise<Transfer[]>;
+  async fetchAllTransfers(
+    list: "sent",
+    query: AllTransfersQuery
+  ): Promise<TransferGroup[]>;
+  async fetchAllTransfers(
+    list: "received" | "sent",
+    { unread, onPage }: AllTransfersQuery
+  ): Promise<(Transfer | TransferGroup)[]> {
+    const transfers: (Transfer | TransferGroup)[] = [];
+    for (let page = 0, hasMore = true; hasMore; page++) {
+      const result = await this.fetchTransfers(list, { page, unread });
+      transfers.push(...result.transfers);
+      hasMore = result.hasMore;
+      onPage?.(page + 1, Math.max(1, Math.ceil(result.total / result.limit)));
+    }
+    return transfers;
   }
 
   /** Streams a file of a transfer from its absolute download URL. */
@@ -257,4 +294,10 @@ interface TransfersQuery {
   page: number;
   /** Only transfers the recipient has not opened yet */
   unread?: boolean;
+}
+
+interface AllTransfersQuery {
+  /** Only transfers the recipient has not opened yet */
+  unread?: boolean;
+  onPage?: (loaded: number, pages: number) => void;
 }

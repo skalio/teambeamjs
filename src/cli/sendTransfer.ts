@@ -1,11 +1,5 @@
-import {
-  InvalidArgumentError,
-  InvalidOptionArgumentError,
-} from "@commander-js/extra-typings";
-import colors from "ansi-colors";
-import cliProgress from "cli-progress";
+import { InvalidOptionArgumentError } from "@commander-js/extra-typings";
 import fs from "fs-extra";
-import ora from "ora";
 import {
   CompactTransfer,
   Reservation,
@@ -18,33 +12,48 @@ import {
   UploadFile,
 } from "../services/reservationUploadV2.js";
 import { ZipService } from "../services/zip.js";
-import { prepareFiles } from "../utils/files.js";
+import { checkFiles, prepareFiles } from "../utils/files.js";
 import { getOrPromptSecret } from "../utils/input.js";
-import { coloredSymbols, symbols } from "../utils/symbols.js";
+import {
+  cancelFrame,
+  createSpinner,
+  info,
+  isInteractive,
+  type Progress,
+  startFrame,
+  startProgress,
+  status,
+} from "../utils/ui.js";
 
 /**
- * Sends files as a new transfer: prepares the files, asks for the transfer
- * details, then reserves, uploads and confirms. An unfinished reservation is
- * cancelled, also on Ctrl+C.
+ * Sends files as a new transfer: checks the files, asks for the transfer
+ * details, then zips folders, reserves, uploads and confirms in a frame. An
+ * unfinished reservation is cancelled, also on Ctrl+C. The caller closes the
+ * frame with the result.
  */
 export async function sendTransfer({
   apiSkpV2,
   paths,
   createReservation,
   collectDetails,
+  frameTitle,
 }: {
   apiSkpV2: SkpApiV2;
   paths: string[];
   createReservation: () => Promise<ReservationHandle>;
-  /** Asks for the transfer details once the files are ready */
+  /** Asks for the transfer details once the files are checked */
   collectDetails: () => Promise<Partial<ReservationUpdate>>;
+  frameTitle: (details: Partial<ReservationUpdate>) => string;
 }): Promise<{ reservation: Reservation; transfers: CompactTransfer[] }> {
-  const { localFiles, temporaryFiles, reservationFiles } = await prepareFiles(
-    paths,
-    new ZipService()
-  );
+  checkFiles(paths);
+  const details = await collectDetails();
 
+  status();
+  startFrame(frameTitle(details));
+
+  let temporaryFiles: string[] = [];
   let handle: ReservationHandle | undefined;
+  let progress: Progress | undefined;
   let confirmed = false;
 
   const cleanup = async () => {
@@ -57,21 +66,18 @@ export async function sendTransfer({
   };
 
   process.on("SIGINT", async () => {
+    progress?.stop();
     await cleanup();
-    process.exit(1);
+    cancelFrame();
+    process.exit(130);
   });
 
   try {
-    const emptyFileIndex = reservationFiles.findIndex((f) => f.size === 0);
-    if (emptyFileIndex !== -1) {
-      throw new InvalidArgumentError(
-        `Empty files cannot be uploaded: '${paths[emptyFileIndex]}'`
-      );
-    }
+    const prepared = await prepareFiles(paths, new ZipService());
+    const { localFiles, reservationFiles } = prepared;
+    temporaryFiles = prepared.temporaryFiles;
 
-    const details = await collectDetails();
-
-    const spinner = ora("Creating reservation...").start();
+    const spinner = createSpinner("Creating reservation...").start();
     try {
       handle = await createReservation();
       if (Object.keys(details).length > 0) {
@@ -90,29 +96,17 @@ export async function sendTransfer({
       size: reservationFiles[i].size,
     }));
 
-    const progressBar = new cliProgress.SingleBar(
-      {
-        format:
-          "{prefix} Transfer upload |" +
-          colors.cyan("{bar}") +
-          "| {percentage}%",
-      },
-      cliProgress.Presets.rect
-    );
-    progressBar.start(100, 0, { prefix: symbols.triangleRight });
+    const uploadProgress = startProgress({ label: "Uploading", total: 100 });
+    progress = uploadProgress;
     try {
       await new ReservationUploadV2Service(apiSkpV2).uploadFiles({
         handle,
         files,
-        onProgress: (progress) => {
-          progressBar.update(progress, {
-            prefix:
-              progress === 100 ? coloredSymbols.tick : symbols.triangleRight,
-          });
-        },
+        onProgress: (value) => uploadProgress.update(value),
       });
     } finally {
-      progressBar.stop();
+      uploadProgress.stop();
+      progress = undefined;
     }
 
     const { transfers } = await apiSkpV2.confirmReservation(handle);
@@ -141,16 +135,14 @@ export async function resolveTransferPassword(
 
   if (flagValue === undefined && !required) return undefined;
 
-  if (flagValue === undefined && !process.stdin.isTTY) {
+  if (flagValue === undefined && !isInteractive()) {
     throw new InvalidOptionArgumentError(
       "This TeamBeam server requires a transfer password, pass it with --password"
     );
   }
 
   if (flagValue === undefined) {
-    console.error(
-      `${coloredSymbols.info} This TeamBeam server requires a transfer password`
-    );
+    info("This TeamBeam server requires a transfer password");
   }
 
   return await getOrPromptSecret({

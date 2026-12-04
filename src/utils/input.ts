@@ -1,9 +1,10 @@
+import { InvalidOptionArgumentError } from "@commander-js/extra-typings";
 import colors from "ansi-colors";
 import inquirer from "inquirer";
-import ora from "ora";
 import { z } from "zod";
 import { RecipientType, TransferReceiver } from "../entities/skp.js";
 import { mapRecipients } from "./entities.js";
+import { createSpinner, isInteractive } from "./ui.js";
 
 // stdout is reserved for command results, e.g. a transfer link
 const prompt = inquirer.createPromptModule({ output: process.stderr });
@@ -31,6 +32,10 @@ export async function getOrPromptInput({
     return flagValue;
   }
 
+  if (!isInteractive()) {
+    return await useDefaultOrFail({ key, defaultValue, validate });
+  }
+
   const { value } = await prompt([
     {
       type: "input",
@@ -42,6 +47,31 @@ export async function getOrPromptInput({
   ]);
 
   return value;
+}
+
+async function useDefaultOrFail({
+  key,
+  defaultValue,
+  validate,
+}: {
+  key: string;
+  defaultValue?: string;
+  validate?: (value: string) => true | string | Promise<true | string>;
+}): Promise<string> {
+  if (defaultValue === undefined) {
+    throw new InvalidOptionArgumentError(
+      `Missing --${key}, and there is no terminal to ask for it`
+    );
+  }
+  if (validate) {
+    const result = await validate(defaultValue);
+    if (result !== true) {
+      throw new InvalidOptionArgumentError(
+        `Invalid value for --${key}: ${result}`
+      );
+    }
+  }
+  return defaultValue;
 }
 
 export async function getOrPromptSecret({
@@ -67,6 +97,10 @@ export async function getOrPromptSecret({
     return flagValue;
   }
 
+  if (!isInteractive()) {
+    return await useDefaultOrFail({ key, defaultValue, validate });
+  }
+
   if (defaultValue) {
     const { overwrite } = await prompt([
       {
@@ -78,7 +112,7 @@ export async function getOrPromptSecret({
     ]);
     if (!overwrite) {
       if (validate) {
-        const spinner = ora(
+        const spinner = createSpinner(
           `${message} ${colors.cyan("*".repeat(defaultValue.length))}`
         );
         spinner.start();
@@ -131,6 +165,11 @@ export async function getOrPromptEditor({
     return flagValue;
   }
 
+  // a message is optional, so no terminal means no message
+  if (!isInteractive()) {
+    return defaultValue ?? "";
+  }
+
   const { value } = await prompt([
     {
       type: "editor",
@@ -146,6 +185,12 @@ export async function getOrPromptEditor({
 }
 
 export async function promptRecipients(): Promise<TransferReceiver[]> {
+  if (!isInteractive()) {
+    throw new InvalidOptionArgumentError(
+      "No recipients given and no terminal to ask for them, pass them with --to, --cc or --bcc"
+    );
+  }
+
   const recipients: TransferReceiver[] = [];
   while (recipients.length == 0) {
     for (const type of ["to", "cc", "bcc"] as RecipientType[]) {
@@ -163,7 +208,7 @@ async function promptRecipientsOfType(type: RecipientType): Promise<string[]> {
     {
       type: "confirm",
       name: "addRecipients",
-      message: `$Add recipients of tyoe '${type}'?`,
+      message: `Add recipients of type '${type}'?`,
       default: false,
     },
   ]);
@@ -230,6 +275,8 @@ export async function getOrPromptTtl({
     } else {
       return flagValue;
     }
+  } else if (!isInteractive()) {
+    return defaultValue;
   } else {
     const input = (
       await prompt([
@@ -244,7 +291,7 @@ export async function getOrPromptTtl({
               name: `${ttl} day${ttl > 1 ? "s" : ""}`,
               value: ttl,
             })),
-          default: values.indexOf(defaultValue),
+          default: defaultValue,
         },
       ])
     ).ttl;

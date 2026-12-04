@@ -1,5 +1,6 @@
 import Conf from "conf";
 import fs from "fs";
+import { UserActionRequiredError } from "../utils/errors.js";
 
 export interface ConfigSchema {
   host: string;
@@ -37,7 +38,9 @@ export class ConfigService {
       (key) => !this.get(key as keyof ConfigSchema)
     );
     if (missing.length > 0) {
-      throw new Error("Incomplete config: please run 'teambeamjs init' first");
+      throw new UserActionRequiredError(
+        "Incomplete config: please run 'teambeamjs init' first"
+      );
     }
   }
 }
