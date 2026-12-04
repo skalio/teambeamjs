@@ -1,19 +1,39 @@
 #!/usr/bin/env node
 
 // src/cli/index.ts
-import { Command as Command7 } from "@commander-js/extra-typings";
+import {
+  Command as Command6,
+  InvalidArgumentError as InvalidArgumentError2,
+  InvalidOptionArgumentError as InvalidOptionArgumentError2
+} from "@commander-js/extra-typings";
+import colors8 from "ansi-colors";
+import { isAxiosError } from "axios";
 
 // src/services/config.ts
 import Conf from "conf";
-import fs from "fs";
-
-// src/utils/errors.ts
-import {
-  InvalidArgumentError,
-  InvalidOptionArgumentError
-} from "@commander-js/extra-typings";
-import colors3 from "ansi-colors";
-import { isAxiosError } from "axios";
+var ConfigService = class {
+  constructor() {
+    this.store = new Conf({ projectName: "teambeamjs" });
+  }
+  get(key) {
+    return this.store.get(key);
+  }
+  set(values) {
+    this.store.set(values);
+  }
+  clear() {
+    this.store.clear();
+  }
+  assertFullyConfigured() {
+    const missing = ["host", "email", "idToken"].filter(
+      (key) => !this.get(key)
+    );
+    if (missing.length > 0) {
+      throw new Error("Incomplete config: please run 'teambeamjs init' first");
+    }
+  }
+};
+var config = new ConfigService();
 
 // src/utils/symbols.ts
 import colors from "ansi-colors";
@@ -54,296 +74,29 @@ var symbols = {
   oneSeventh: "\u2150",
   oneNinth: "\u2151",
   oneTenth: "\u2152",
-  fullHeightBar: "\u2502",
-  frameStart: "\u250C",
-  frameGap: "\u2502",
-  frameEnd: "\u2514",
-  stepActive: "\u25C7",
-  stepDone: "\u25C6"
+  fullHeightBar: "\u2502"
 };
 var coloredSymbols = {
-  get tick() {
-    return colors.green(symbols.tick);
-  },
-  get info() {
-    return colors.blue(symbols.info);
-  },
-  get warning() {
-    return colors.yellow(symbols.warning);
-  },
-  get cross() {
-    return colors.red(symbols.cross);
-  },
-  get stepActive() {
-    return colors.cyan(symbols.stepActive);
-  },
-  get stepDone() {
-    return colors.green(symbols.stepDone);
-  }
+  tick: colors.green("\u2714"),
+  info: colors.yellow("\u25B6"),
+  warning: colors.red.bold("\u26A0"),
+  cross: colors.red.bold("\u2718"),
+  stepPrefix: "\u250C",
+  stepInfo: "\u25C7",
+  stepGap: "\u2502",
+  stepActive: colors.cyan("\u25C7"),
+  stepSuccess: colors.green("\u25C6"),
+  stepDone: colors.green("\u2714"),
+  stepSuffix: "\u2514"
 };
-
-// src/utils/ui.ts
-import colors2 from "ansi-colors";
-import cliProgress from "cli-progress";
-import os from "os";
-import ora from "ora";
-import { onExit } from "signal-exit";
-function isInteractive() {
-  return Boolean(process.stdin.isTTY && process.stderr.isTTY);
-}
-function configureColors() {
-  colors2.enabled = Boolean(process.stderr.isTTY) && !process.env.NO_COLOR;
-}
-function status(message = "") {
-  console.error(message);
-}
-function result(message) {
-  console.log(message);
-}
-var frameOpen = false;
-function doneSymbol() {
-  return frameOpen ? coloredSymbols.stepDone : coloredSymbols.tick;
-}
-function done(message) {
-  status(`${doneSymbol()} ${message}`);
-}
-function info(message) {
-  status(`${coloredSymbols.info} ${message}`);
-}
-function startFrame(title) {
-  status(`${symbols.frameStart} ${title}`);
-  status(symbols.frameGap);
-  frameOpen = true;
-}
-function endFrame(message = colors2.green("Done!")) {
-  if (!frameOpen) return;
-  frameOpen = false;
-  status(symbols.frameGap);
-  status(`${symbols.frameEnd} ${message}`);
-}
-function failFrame() {
-  endFrame(colors2.red("Failed"));
-}
-function cancelFrame() {
-  endFrame(colors2.yellow("Cancelled"));
-}
-onExit(
-  (_code, signal) => {
-    if (signal) cancelFrame();
-  },
-  { alwaysLast: true }
-);
-function endFrameWithResult({
-  summary,
-  results,
-  display = results
-}) {
-  if (!process.stdout.isTTY) {
-    endFrame();
-    results.forEach(result);
-    return;
-  }
-  frameOpen = false;
-  status(symbols.frameGap);
-  const closing = `${symbols.frameEnd} ${colors2.green(summary)}`;
-  if (display.length === 1) {
-    result(`${closing} ${display[0]}`);
-  } else {
-    result(closing);
-    display.forEach((line) => result(`  ${line}`));
-  }
-}
-function displayPath(filePath) {
-  const home = os.homedir();
-  return filePath.startsWith(home + "/") ? `~${filePath.slice(home.length)}` : filePath;
-}
-function createSpinner(text) {
-  if (!process.stderr.isTTY) {
-    return new PlainSpinner(text);
-  }
-  return new TerminalSpinner(
-    ora({ text, color: colors2.enabled ? "cyan" : false })
-  );
-}
-var TerminalSpinner = class {
-  constructor(ora2) {
-    this.ora = ora2;
-  }
-  start() {
-    this.ora.start();
-    return this;
-  }
-  set text(text) {
-    this.ora.text = text;
-  }
-  succeed(text) {
-    this.ora.stopAndPersist({ symbol: doneSymbol(), text });
-  }
-  fail(text) {
-    this.ora.stopAndPersist({ symbol: coloredSymbols.cross, text });
-  }
-  info(text) {
-    this.ora.stopAndPersist({ symbol: coloredSymbols.info, text });
-  }
-  stop() {
-    this.ora.stop();
-  }
-};
-var PlainSpinner = class {
-  constructor(currentText) {
-    this.currentText = currentText;
-  }
-  start() {
-    status(`${symbols.stepActive} ${this.currentText}`);
-    return this;
-  }
-  set text(text) {
-    this.currentText = text;
-  }
-  succeed(text) {
-    status(`${doneSymbol()} ${text ?? this.currentText}`);
-  }
-  fail(text) {
-    status(`${coloredSymbols.cross} ${text ?? this.currentText}`);
-  }
-  info(text) {
-    status(`${coloredSymbols.info} ${text}`);
-  }
-  stop() {
-  }
-};
-function startProgress({
-  label,
-  total,
-  unit = "%"
-}) {
-  if (!process.stderr.isTTY) {
-    status(`${symbols.stepActive} ${label}...`);
-    return { update: () => {
-    }, stop: () => {
-    } };
-  }
-  const value = unit === "%" ? "{percentage}%" : "{value}/{total}";
-  const bar = new cliProgress.SingleBar(
-    {
-      stream: process.stderr,
-      format: `{step} ${label} |${colors2.cyan("{bar}")}| ${value}`,
-      hideCursor: true
-    },
-    cliProgress.Presets.rect
-  );
-  bar.start(total, 0, { step: coloredSymbols.stepActive });
-  const removeExitHook = onExit(() => bar.stop());
-  return {
-    update: (current) => bar.update(current, {
-      step: current >= total ? coloredSymbols.stepDone : coloredSymbols.stepActive
-    }),
-    stop: () => {
-      removeExitHook();
-      bar.stop();
-    }
-  };
-}
-
-// src/utils/errors.ts
-var UserActionRequiredError = class extends Error {
-};
-function printError(err) {
-  failFrame();
-  const { prefix, message, details } = describeError(err);
-  console.error(
-    colors3.red.bold(`
-${coloredSymbols.cross} ${prefix}:`),
-    message
-  );
-  for (const detail of details) {
-    console.error(colors3.red(`  \u2022 ${detail}`));
-  }
-}
-function describeError(err) {
-  if (err instanceof InvalidArgumentError) {
-    return { prefix: "Invalid argument", message: err.message, details: [] };
-  }
-  if (err instanceof InvalidOptionArgumentError) {
-    return { prefix: "Invalid option", message: err.message, details: [] };
-  }
-  if (isAxiosError(err)) {
-    const apiError = err.response?.data?.error;
-    if (apiError) {
-      return {
-        prefix: "API error",
-        message: `${apiError.message} (code ${apiError.code})`,
-        details: Array.isArray(apiError.details) ? apiError.details : []
-      };
-    }
-    if (err.response) {
-      return {
-        prefix: "HTTP error",
-        message: `Received ${err.response.status} response from server.`,
-        details: []
-      };
-    }
-    if (err.request) {
-      return {
-        prefix: "HTTP error",
-        message: "No response received from server.",
-        details: []
-      };
-    }
-    return { prefix: "HTTP error", message: err.message, details: [] };
-  }
-  if (err instanceof UserActionRequiredError) {
-    return { prefix: "Error", message: err.message, details: [] };
-  }
-  const message = err instanceof Error ? err.message : String(err);
-  return { prefix: "Unexpected error", message, details: [] };
-}
-
-// src/services/config.ts
-var ConfigService = class {
-  constructor() {
-    this.store = new Conf({
-      projectName: "teambeamjs",
-      // holds the password and OTP secret, so only the owner may read it
-      configFileMode: 384
-    });
-    restrictToOwner(this.store.path);
-  }
-  get(key) {
-    return this.store.get(key);
-  }
-  set(values) {
-    this.store.set(values);
-  }
-  clear() {
-    this.store.clear();
-  }
-  assertFullyConfigured() {
-    const missing = ["host", "email", "idToken"].filter(
-      (key) => !this.get(key)
-    );
-    if (missing.length > 0) {
-      throw new UserActionRequiredError(
-        "Incomplete config: please run 'teambeamjs init' first"
-      );
-    }
-  }
-};
-var config = new ConfigService();
-function restrictToOwner(path6) {
-  try {
-    if ((fs.statSync(path6).mode & 63) !== 0) {
-      fs.chmodSync(path6, 384);
-    }
-  } catch {
-  }
-}
 
 // src/cli/commands/copy.ts
 import { Command } from "@commander-js/extra-typings";
+import colors2 from "ansi-colors";
+import cliProgress from "cli-progress";
 
 // src/services/apiSkp.ts
-import axios3 from "axios";
+import axios2 from "axios";
 
 // src/core/constants.ts
 var constants = {
@@ -359,92 +112,30 @@ var constants = {
   tempDirName: "teambeamjs",
   basePathSkalioId: "/api/id/v3",
   basePathSkp: "/api/skp/v1",
-  basePathSkpV2: "/api/skp/v2",
-  defaultHost: "https://account.teambeam.de"
+  defaultHost: "https://free.teambeam.de"
 };
 
 // src/services/auth/authManager.ts
-import { isAxiosError as isAxiosError2 } from "axios";
-
-// src/utils/jwt.ts
-function jwtDecode(token) {
-  const parts = token.split(".");
-  if (parts.length !== 3) {
-    throw new Error("Invalid JWT format");
-  }
-  const payload = parts[1];
-  const jsonStr = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
-  return JSON.parse(jsonStr);
-}
-function determineToken(decodedJwt) {
-  if ("scope" in decodedJwt !== true) return;
-  const token = decodedJwt;
-  switch (token.scope) {
-    case "uidtoken":
-    case "preflight":
-    case "park":
-      return token;
-    case "idtoken":
-      return token;
-    case "mfa":
-      return token;
-    case "access": {
-      const accessToken = token;
-      switch (accessToken.aud) {
-        case "http://skalio.com/id":
-          return accessToken;
-        case "http://skalio.com/skp":
-          return accessToken;
-        default:
-          return;
-      }
-    }
-    default: {
-      const exhaustiveCheck = token.scope;
-      throw new Error(
-        `Unhandled case over token scope switch: ${exhaustiveCheck}`
-      );
-    }
-  }
-}
-function isJwtExpired(token, now = Date.now()) {
-  if (!token) return true;
-  try {
-    const { exp } = jwtDecode(token);
-    return exp !== void 0 && exp * 1e3 <= now;
-  } catch {
-    return true;
-  }
-}
-
-// src/services/auth/authManager.ts
 var AuthManager = class {
-  constructor(getIdToken, tokenApiClient, renewIdToken) {
+  constructor(getIdToken, tokenApiClient) {
     this.getIdToken = getIdToken;
     this.tokenApiClient = tokenApiClient;
-    this.renewIdToken = renewIdToken;
     this.accessToken = null;
   }
   /**
    * Returns an access token, fetching a new one if none is cached in-memory.
    *
-   * @returns An access token (either cached or freshly fetched)
+   * @returns Anaccess token (either cached or freshly fetched)
    */
   async getAccessToken() {
     if (this.accessToken) {
       return this.accessToken;
     }
-    if (this.renewIdToken && isJwtExpired(this.getIdToken())) {
-      await this.renewIdToken();
-    }
-    try {
-      this.accessToken = await this.fetchAccessToken();
-    } catch (error) {
-      if (!this.renewIdToken || !isUnauthorized(error)) throw error;
-      await this.renewIdToken();
-      this.accessToken = await this.fetchAccessToken();
-    }
-    return this.accessToken;
+    const idToken = this.getIdToken();
+    if (!idToken) throw new Error("No ID token available");
+    const token = await this.tokenApiClient.fetchAccessToken(idToken);
+    this.accessToken = token;
+    return token;
   }
   /**
    * Clears the cached access token, forcing the next call to fetch a new one.
@@ -452,15 +143,7 @@ var AuthManager = class {
   clearAccessToken() {
     this.accessToken = null;
   }
-  async fetchAccessToken() {
-    const idToken = this.getIdToken();
-    if (!idToken) throw new Error("No ID token available");
-    return await this.tokenApiClient.fetchAccessToken(idToken);
-  }
 };
-function isUnauthorized(error) {
-  return isAxiosError2(error) && error.response?.status === 401;
-}
 
 // src/services/auth/authRetryInterceptor.ts
 import axios from "axios";
@@ -511,68 +194,449 @@ function createAuthTokenInjectorInterceptor(authManager, getIdToken) {
   };
 }
 
-// src/services/apiSkalioId.ts
-import axios2, { isAxiosError as isAxiosError3 } from "axios";
+// src/services/apiSkp.ts
+function createSkpApi(config2, overrideHost) {
+  return new SkpApi(
+    overrideHost ?? config2.get("host"),
+    () => config2.get("idToken")
+  );
+}
+var SkpApi = class {
+  constructor(host, getIdToken) {
+    const baseURL = `${host}${constants.basePathSkp}`;
+    const tokenClient = new SkpTokenClient(baseURL);
+    const authManager = new AuthManager(getIdToken, tokenClient);
+    this.axios = axios2.create({ baseURL });
+    this.axios.interceptors.request.use(
+      createAuthTokenInjectorInterceptor(authManager, getIdToken)
+    );
+    this.axios.interceptors.response.use(
+      void 0,
+      createAuthRetryInterceptor(authManager)
+    );
+  }
+  async fetchEnvironment() {
+    const response = await this.axios.get("/environment", {
+      authType: "none" /* None */
+    });
+    return response.data;
+  }
+  async createReservation(request) {
+    const response = await this.axios.post(
+      "/reservations",
+      request,
+      { authType: "access_token" /* AccessToken */ }
+    );
+    return response.data;
+  }
+  async confirmReservation(reservationId) {
+    const response = await this.axios.post(
+      `/reservations/${reservationId}/confirm`,
+      void 0,
+      { authType: "access_token" /* AccessToken */ }
+    );
+    return response.data;
+  }
+  async uploadFileChunk({
+    startByte,
+    endByte,
+    formData,
+    totalBytes,
+    onUploadProgress
+  }) {
+    let contentRange;
+    if (startByte !== void 0 && endByte !== void 0 && totalBytes !== void 0) {
+      contentRange = `bytes ${startByte}-${endByte - 1}/${totalBytes}`;
+    }
+    const response = await this.axios.postForm(
+      "/upload",
+      formData,
+      {
+        headers: contentRange ? { "Content-Range": contentRange } : void 0,
+        onUploadProgress,
+        authType: "access_token" /* AccessToken */
+      }
+    );
+    return response.data;
+  }
+  async fetchUploadedFileSize(objectId, reservationToken) {
+    const response = await this.axios.head(`/upload/${objectId}`, {
+      headers: {
+        "X-Skp-Auth": `${reservationToken}`
+      },
+      authType: "access_token" /* AccessToken */
+    });
+    return Number(response.headers["content-length"] ?? "0");
+  }
+  async fetchTransfers({
+    location,
+    search
+  }) {
+    const response = await this.axios.get(
+      "/transfers",
+      {
+        params: { location, search },
+        authType: "access_token" /* AccessToken */
+      }
+    );
+    return response.data.transfers;
+  }
+  async fetchTransfer(recipientId) {
+    const response = await this.axios.get(
+      `transfers/${recipientId}`,
+      { authType: "access_token" /* AccessToken */ }
+    );
+    return response.data;
+  }
+  async copyTransferToArchive({
+    recipientId,
+    folderIdx
+  }) {
+    const response = await this.axios.post(
+      `transfers/${recipientId}/copy`,
+      { idx: folderIdx },
+      { authType: "access_token" /* AccessToken */ }
+    );
+    return response.data;
+  }
+  async streamTransferFile({
+    file,
+    onUploadProgress
+  }) {
+    const response = await this.axios.get(file.url, {
+      responseType: "stream",
+      onDownloadProgress: onUploadProgress,
+      authType: "access_token" /* AccessToken */
+    });
+    return response.data;
+  }
+};
+var SkpTokenClient = class {
+  constructor(baseUrl) {
+    this.baseUrl = baseUrl;
+  }
+  async fetchAccessToken(idToken) {
+    const response = await axios2.post(
+      `${this.baseUrl}/auth/access`,
+      void 0,
+      {
+        headers: {
+          Authorization: `Bearer ${idToken}`
+        }
+      }
+    );
+    return response.data.token;
+  }
+};
 
-// src/utils/totp.ts
-import { authenticator } from "otplib";
-function generateTotpCode(secret) {
-  return authenticator.generate(secret);
+// src/utils/runner.ts
+import ora from "ora";
+
+// src/utils/delay.ts
+async function delay(seconds) {
+  await new Promise((resolve2) => setTimeout(resolve2, seconds * 1e3));
 }
 
+// src/utils/output.ts
+function logTime() {
+  const now = /* @__PURE__ */ new Date();
+  const time = now.toLocaleTimeString("en-GB", {
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  });
+  console.log(`[${time}]`);
+}
+
+// src/utils/runner.ts
+async function runWithOptionalInterval(interval, fn) {
+  const watch = interval !== void 0;
+  do {
+    if (watch) {
+      logTime();
+    }
+    await fn();
+    if (watch) {
+      const spinner = ora(`Next run in ${interval}s...`).start();
+      await delay(interval);
+      spinner.stop();
+    }
+  } while (watch);
+}
+
+// src/cli/commands/copy.ts
+function buildCopyCommand(config2) {
+  return new Command("copy").description("Copy transfers from your inbox to an archive folder").requiredOption(
+    "-f, --folder <folderIdx>",
+    "Archive folder ID where to copy the transfer into",
+    parseInt
+  ).option(
+    "-i, --interval <interval>",
+    "Run in loop, with delay of <interval> seconds between checks",
+    parseInt
+  ).action(async (options) => {
+    config2.assertFullyConfigured();
+    const apiSkp = createSkpApi(config2);
+    const { folder: folderIdx, interval } = options;
+    await runWithOptionalInterval(interval, async () => {
+      console.log(`${coloredSymbols.stepPrefix} Fetching transfers...`);
+      var transfers = await apiSkp.fetchTransfers({
+        location: "received"
+      });
+      transfers = transfers.filter((t) => t.isUnread);
+      if (transfers.length !== 0) {
+        console.log(
+          `${coloredSymbols.stepSuccess} Found ${transfers.length} transfer${transfers.length > 1 ? "s" : ""} to copy`
+        );
+        console.log(`${coloredSymbols.stepGap}`);
+        console.log(
+          `${coloredSymbols.stepGap} Copying into archive folder ${folderIdx}...`
+        );
+        const bar = new cliProgress.SingleBar(
+          {
+            clearOnComplete: false,
+            hideCursor: true,
+            format: `{prefix} [{bar}] {value}/{total} transfer${transfers.length > 1 ? "s" : ""}`
+          },
+          cliProgress.Presets.shades_classic
+        );
+        bar.start(transfers.length, 0, {
+          prefix: coloredSymbols.stepActive
+        });
+        for (const transfer of transfers) {
+          await apiSkp.copyTransferToArchive({
+            recipientId: transfer.recipientId,
+            folderIdx
+          });
+          bar.increment();
+        }
+        bar.update(transfers.length, { prefix: coloredSymbols.stepSuccess });
+        bar.stop();
+        console.log(`${coloredSymbols.stepGap}`);
+        console.log(coloredSymbols.stepSuffix + colors2.green(" Done!\n"));
+      } else {
+        console.log(`${coloredSymbols.stepGap}`);
+        console.log(`${coloredSymbols.stepSuffix} No new transfers found
+`);
+      }
+    });
+  });
+}
+
+// src/cli/commands/debug.ts
+import { Command as Command2 } from "@commander-js/extra-typings";
+import colors3 from "ansi-colors";
+import fs from "fs-extra";
+import open from "open";
+import ora2 from "ora";
+
+// src/utils/jwt.ts
+function jwtDecode(token) {
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    throw new Error("Invalid JWT format");
+  }
+  const payload = parts[1];
+  const jsonStr = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+  return JSON.parse(jsonStr);
+}
+function determineToken(decodedJwt) {
+  if ("scope" in decodedJwt !== true) return;
+  const token = decodedJwt;
+  switch (token.scope) {
+    case "uidtoken":
+    case "preflight":
+    case "park":
+      return token;
+    case "idtoken":
+      return token;
+    case "mfa":
+      return token;
+    case "access": {
+      const accessToken = token;
+      switch (accessToken.aud) {
+        case "http://skalio.com/id":
+          return accessToken;
+        case "http://skalio.com/skp":
+          return accessToken;
+        default:
+          return;
+      }
+    }
+    default:
+      const exhaustiveCheck = token.scope;
+      throw new Error(`Unhandled case over token scope switch: ${exhaustiveCheck}`);
+  }
+}
+
+// src/utils/tmpDir.ts
+import * as os from "os";
+import * as path from "path";
+function getTmpDir() {
+  return path.join(os.tmpdir(), constants.tempDirName);
+}
+
+// src/cli/commands/debug.ts
+function addDebugCommands(program2) {
+  const tmpDir = getTmpDir();
+  const tmpBase = new Command2("tmpdir").aliases(["tmp", "tempdir", "temp"]);
+  tmpBase.command("open").description("Open the directory for temporary files created by teambeamjs").action(async () => {
+    open(tmpDir);
+  });
+  tmpBase.command("clean").description("Remove all leftover temporary files").action(async () => {
+    console.log(coloredSymbols.stepPrefix);
+    console.log(
+      `${coloredSymbols.stepInfo} Clearing temporary files in ${tmpDir}`
+    );
+    console.log(coloredSymbols.stepGap);
+    if (!await fs.pathExists(tmpDir)) {
+      console.log(
+        `${coloredSymbols.info} No temporary files found. Nothing to clean.`
+      );
+      console.log(coloredSymbols.stepSuffix);
+      return;
+    }
+    const files = await fs.readdir(tmpDir);
+    if (files.length === 0) {
+      console.log(
+        `${coloredSymbols.info} No temporary files found. Nothing to clean.`
+      );
+      console.log(coloredSymbols.stepSuffix);
+      return;
+    }
+    const spinner = ora2(
+      `Found ${files.length} temporary file(s). Cleaning up...`
+    );
+    spinner.start();
+    for (const file of files) {
+      const fullPath = `${tmpDir}/${file}`;
+      await fs.remove(fullPath);
+    }
+    spinner.succeed(
+      `Successfully cleaned temporary directory by removing ${files.length} files.`
+    );
+    console.log(coloredSymbols.stepSuffix);
+  });
+  const l = Buffer.from("dGVhbWJlYW1qcw==", "base64").toString();
+  const z4 = String.fromCharCode;
+  const bw = 26;
+  const t = z4(9556) + "\u2550".repeat(bw) + z4(9559);
+  const s = z4(9553);
+  const b = z4(9562) + "\u2550".repeat(bw) + z4(9565);
+  const ll = (s2) => "         " + s2;
+  const p = " ".repeat(bw);
+  const m = s + p + s;
+  const d = z4(9617);
+  const dd = d + d;
+  const sp = " ";
+  const pad5 = " ".repeat(5);
+  const c = s + pad5 + dd + sp + l + sp + dd + pad5 + s;
+  const bx = [t, m, c, m, b].map(ll);
+  const cfns = [
+    colors3.redBright,
+    colors3.yellowBright,
+    colors3.greenBright,
+    colors3.cyanBright,
+    colors3.blueBright,
+    colors3.magentaBright
+  ].map((c2) => c2.bold);
+  const cmd = String.fromCharCode(112, 97, 114, 116, 121);
+  const fun = new Command2(cmd).action(() => {
+    let i = 0;
+    process.stdout.write("\x1B[?25l");
+    process.stdout.write("\x1B[0;0H\x1B[0J");
+    const interval = setInterval(() => {
+      const colorFn = cfns[i % cfns.length];
+      process.stdout.write("\x1B[0;0H");
+      console.log("\n");
+      for (const line of bx) {
+        console.log("   " + colorFn(line));
+      }
+      i++;
+    }, 100);
+    setTimeout(() => {
+      clearInterval(interval);
+      process.stdout.write("\x1B[0;0H\x1B[0J");
+      process.stdout.write("\x1B[?25h");
+      process.exit(0);
+    }, 8e3);
+  });
+  const configBase = new Command2("config").description("Inspect or open the config used by teambeamjs").action(() => {
+    const store = config["store"];
+    const path5 = store.path;
+    console.log(colors3.cyanBright.bold("teambeamjs Config Overview\n"));
+    console.log(colors3.gray("Config file location:"));
+    console.log(`  ${path5}
+`);
+    const conf = store.store;
+    if (!conf || Object.keys(conf).length === 0) {
+      console.log(
+        coloredSymbols.warning + colors3.yellow(" No config found or config is empty.\n")
+      );
+    } else {
+      console.log(colors3.cyanBright("Current Config:"));
+      console.log(JSON.stringify(conf, null, 2), "\n");
+      if (conf.idToken) {
+        try {
+          const decoded = jwtDecode(conf.idToken);
+          console.log(colors3.cyanBright("Decoded ID Token Claims:"));
+          console.log(JSON.stringify(decoded, null, 2), "\n");
+        } catch (e) {
+          console.log(colors3.red("Failed to decode ID token."));
+        }
+      }
+    }
+    try {
+      config.assertFullyConfigured();
+      console.log(coloredSymbols.tick + colors3.green(" Config is valid."));
+    } catch (e) {
+      console.log(
+        coloredSymbols.warning + colors3.red(` Config is invalid: ${e.message}`)
+      );
+    }
+  });
+  configBase.command("open").description("Open the config file in the default editor").action(() => {
+    const path5 = config["store"].path;
+    if (path5) {
+      open(path5);
+    } else {
+      console.log(`${coloredSymbols.info} No config file found.`);
+    }
+  });
+  configBase.command("clear").aliases(["clean", "delete"]).description("Remove all saved config values").action(() => {
+    config.clear();
+    console.log(
+      coloredSymbols.tick + colors3.green(" Cleared all saved config values.")
+    );
+  });
+  [tmpBase, fun, configBase].forEach(
+    (cmd2) => program2.addCommand(cmd2, { hidden: true })
+  );
+}
+
+// src/cli/commands/download.ts
+import { Command as Command3 } from "@commander-js/extra-typings";
+import colors4 from "ansi-colors";
+import cliProgress2 from "cli-progress";
+import downloadsFolder from "downloads-folder";
+import * as fs2 from "fs";
+import * as path2 from "path";
+
 // src/services/apiSkalioId.ts
+import axios3 from "axios";
 function createSkalioIdApi(config2, overrideHost) {
   return new SkalioIdApi(
     overrideHost ?? config2.get("host"),
-    () => config2.get("idToken"),
-    overrideHost ? void 0 : () => loginAgain(config2)
+    () => config2.get("idToken")
   );
 }
-var renewal;
-function loginAgain(config2) {
-  renewal ??= login(config2).finally(() => renewal = void 0);
-  return renewal;
-}
-async function login(config2) {
-  const host = config2.get("host");
-  const email = config2.get("email");
-  const password = config2.get("password");
-  const otp = config2.get("otp");
-  if (!host || !email || !password) {
-    throw new Error(
-      "Your login has expired, run 'teambeamjs init' to log in again"
-    );
-  }
-  const api = new SkalioIdApi(host, () => void 0);
-  try {
-    let { token } = await api.login({ email, key: password });
-    if (determineToken(jwtDecode(token))?.scope === "mfa") {
-      if (!otp) throw new Error("no OTP secret stored");
-      ({ token } = await api.provideTotpCode(
-        { email, key: generateTotpCode(otp) },
-        token
-      ));
-    }
-    if (determineToken(jwtDecode(token))?.scope !== "idtoken") {
-      throw new Error("the server returned no ID token");
-    }
-    config2.set({ idToken: token });
-  } catch (error) {
-    if (isAxiosError3(error) && (!error.response || error.response.status >= 500)) {
-      throw error;
-    }
-    const reason = isAxiosError3(error) ? error.response?.data?.error?.message ?? error.message : error.message;
-    throw new UserActionRequiredError(
-      `Your login has expired and logging in again failed (${reason}), run 'teambeamjs init' to log in again`
-    );
-  }
-}
 var SkalioIdApi = class {
-  constructor(host, getIdToken, renewIdToken) {
+  constructor(host, getIdToken) {
     const baseURL = `${host}${constants.basePathSkalioId}`;
     const tokenClient = new SkalioIdTokenClient(baseURL, getIdToken);
-    const authManager = new AuthManager(getIdToken, tokenClient, renewIdToken);
-    this.axios = axios2.create({
+    const authManager = new AuthManager(getIdToken, tokenClient);
+    this.axios = axios3.create({
       baseURL,
       headers: { "Content-Type": "application/json" }
     });
@@ -595,7 +659,7 @@ var SkalioIdApi = class {
       "/auth/exists",
       { address: emailAddress },
       {
-        validateStatus: (status2) => status2 >= 200 && status2 < 300 || status2 === 404,
+        validateStatus: (status) => status >= 200 && status < 300 || status === 404,
         authType: "none" /* None */
       }
     );
@@ -644,7 +708,7 @@ var SkalioIdTokenClient = class {
     this.getIdToken = getIdToken;
   }
   async fetchAccessToken() {
-    const response = await axios2.post(
+    const response = await axios3.post(
       `${this.baseUrl}/auth/access`,
       void 0,
       {
@@ -657,736 +721,130 @@ var SkalioIdTokenClient = class {
   }
 };
 
-// src/services/apiSkp.ts
-function createSkpApi(config2, overrideHost) {
-  return new SkpApi(
-    overrideHost ?? config2.get("host"),
-    () => config2.get("idToken"),
-    overrideHost ? void 0 : () => loginAgain(config2)
-  );
-}
-var SkpApi = class {
-  constructor(host, getIdToken, renewIdToken) {
-    const baseURL = `${host}${constants.basePathSkp}`;
-    const tokenClient = new SkpTokenClient(`${host}${constants.basePathSkpV2}`);
-    const authManager = new AuthManager(getIdToken, tokenClient, renewIdToken);
-    this.axios = axios3.create({ baseURL });
-    this.axios.interceptors.request.use(
-      createAuthTokenInjectorInterceptor(authManager, getIdToken)
-    );
-    this.axios.interceptors.response.use(
-      void 0,
-      createAuthRetryInterceptor(authManager)
-    );
-  }
-  async copyTransferToArchive({
-    recipientId,
-    folderIdx
-  }) {
-    await this.axios.post(
-      `transfers/${recipientId}/copy`,
-      { idx: folderIdx },
-      { authType: "access_token" /* AccessToken */ }
-    );
-  }
-};
-var SkpTokenClient = class {
-  constructor(baseUrl) {
-    this.baseUrl = baseUrl;
-  }
-  async fetchAccessToken(idToken) {
-    const response = await axios3.post(
-      `${this.baseUrl}/auth/access`,
-      void 0,
-      {
-        headers: {
-          Authorization: `Bearer ${idToken}`
-        }
-      }
-    );
-    return response.data.token;
-  }
-};
-
-// src/services/apiSkpV2.ts
-import axios4 from "axios";
-function createSkpApiV2(config2, overrideHost) {
-  return new SkpApiV2(
-    overrideHost ?? config2.get("host"),
-    () => config2.get("idToken"),
-    overrideHost ? void 0 : () => loginAgain(config2)
-  );
-}
-var SkpApiV2 = class {
-  constructor(host, getIdToken, renewIdToken) {
-    const baseURL = `${host}${constants.basePathSkpV2}`;
-    const tokenClient = new SkpTokenClient(baseURL);
-    const authManager = new AuthManager(getIdToken, tokenClient, renewIdToken);
-    this.axios = axios4.create({ baseURL });
-    this.axios.interceptors.request.use(
-      createAuthTokenInjectorInterceptor(authManager, getIdToken)
-    );
-    this.axios.interceptors.response.use(
-      void 0,
-      createAuthRetryInterceptor(authManager)
-    );
-  }
-  async fetchEnvironment() {
-    const response = await this.axios.get("/environment", {
-      authType: "none" /* None */
+// src/utils/stream.ts
+function streamPromise(stream) {
+  return new Promise((resolve2, reject) => {
+    stream.on("end", () => {
+      resolve2();
     });
-    return response.data;
-  }
-  async createDropReservation() {
-    return await this.createReservation("/drop");
-  }
-  async createP2pReservation() {
-    return await this.createReservation("/reservations");
-  }
-  async createReservation(path6) {
-    const response = await this.axios.post(path6, void 0, {
-      authType: "access_token" /* AccessToken */
+    stream.on("finish", () => {
+      resolve2();
     });
-    return {
-      reservation: response.data,
-      token: extractBearerToken(response.headers["authorization"])
-    };
-  }
-  /**
-   * Changes the given fields of a reservation and keeps the others. The
-   * server replaces all writable fields, so the current ones are sent along.
-   */
-  async updateReservation({ reservation, token }, changes) {
-    const {
-      subject,
-      message,
-      recipients,
-      deliveryNotification,
-      recipientNotification,
-      priority,
-      ttl,
-      protection
-    } = reservation;
-    const update = {
-      subject,
-      message,
-      recipients,
-      deliveryNotification,
-      recipientNotification,
-      priority,
-      ttl,
-      protection,
-      ...changes
-    };
-    const response = await this.axios.put(
-      `/reservations/${reservation.uid}`,
-      update,
-      { headers: bearer(token) }
-    );
-    return response.data;
-  }
-  /**
-   * Fetches a single transfer. Marks it as read unless the user sent it.
-   */
-  async fetchTransfer(uid) {
-    const response = await this.axios.get(`/transfers/${uid}`, {
-      authType: "access_token" /* AccessToken */
+    stream.on("error", (error) => {
+      reject(error);
     });
-    return response.data;
-  }
-  async fetchTransfers(list, { page, unread }) {
-    const response = await this.axios.get("/transfers", {
-      params: { list, page, limit: 50, unread },
-      authType: "access_token" /* AccessToken */
-    });
-    return response.data;
-  }
-  async fetchAllTransfers(list, { unread, onPage }) {
-    const transfers = [];
-    for (let page = 0, hasMore = true; hasMore; page++) {
-      const result2 = await this.fetchTransfers(list, { page, unread });
-      transfers.push(...result2.transfers);
-      hasMore = result2.hasMore;
-      onPage?.(page + 1, Math.max(1, Math.ceil(result2.total / result2.limit)));
-    }
-    return transfers;
-  }
-  /** Streams a file of a transfer from its absolute download URL. */
-  async streamTransferObject({
-    object,
-    onDownloadProgress
-  }) {
-    const response = await this.axios.get(object.url, {
-      responseType: "stream",
-      onDownloadProgress,
-      authType: "access_token" /* AccessToken */
-    });
-    return response.data;
-  }
-  async confirmReservation({
-    reservation,
-    token
-  }) {
-    const response = await this.axios.post(
-      `/reservations/${reservation.uid}/confirm`,
-      void 0,
-      { headers: bearer(token) }
-    );
-    return response.data;
-  }
-  async cancelReservation({
-    reservation,
-    token
-  }) {
-    await this.axios.delete(`/reservations/${reservation.uid}`, {
-      headers: bearer(token)
-    });
-  }
-  async uploadFileChunk({
-    handle,
-    clientId,
-    formData,
-    startByte,
-    endByte,
-    totalBytes,
-    onUploadProgress
-  }) {
-    await this.axios.post(
-      `/reservations/${handle.reservation.uid}/files/${encodeURIComponent(clientId)}`,
-      formData,
-      {
-        headers: {
-          ...bearer(handle.token),
-          "Content-Range": `bytes ${startByte}-${endByte - 1}/${totalBytes}`
-        },
-        onUploadProgress
-      }
-    );
-  }
-  /**
-   * Returns how many bytes of the file the server has received so far.
-   */
-  async fetchUploadedFileSize({
-    handle,
-    clientId
-  }) {
-    const response = await this.axios.head(
-      `/reservations/${handle.reservation.uid}/files/${encodeURIComponent(clientId)}`,
-      { headers: bearer(handle.token) }
-    );
-    return Number(response.headers["content-length"] ?? "0");
-  }
-};
-function bearer(token) {
-  return { Authorization: `Bearer ${token}` };
-}
-function extractBearerToken(header) {
-  const match = typeof header === "string" && header.match(/^Bearer\s+(.+)$/);
-  if (!match) {
-    throw new Error("Server did not return a reservation token");
-  }
-  return match[1];
-}
-
-// src/utils/options.ts
-import { InvalidOptionArgumentError as InvalidOptionArgumentError2 } from "@commander-js/extra-typings";
-function parsePositiveInteger(value) {
-  if (!/^\d+$/.test(value.trim()) || Number(value) < 1) {
-    throw new InvalidOptionArgumentError2(
-      "Must be a whole number of at least 1."
-    );
-  }
-  return Number(value);
-}
-
-// src/utils/delay.ts
-async function delay(seconds) {
-  await new Promise((resolve2) => setTimeout(resolve2, seconds * 1e3));
-}
-
-// src/utils/output.ts
-import colors4 from "ansi-colors";
-function logTime() {
-  const now = /* @__PURE__ */ new Date();
-  const time = now.toLocaleTimeString("en-GB", {
-    hour12: false,
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit"
   });
-  status(colors4.dim(`[${time}]`));
 }
 
-// src/utils/runner.ts
-async function runWithOptionalInterval(interval, fn) {
-  if (interval === void 0) {
-    return await fn();
-  }
-  while (true) {
-    logTime();
-    try {
-      await fn();
-    } catch (error) {
-      if (error instanceof UserActionRequiredError) throw error;
-      printError(error);
-      console.error();
-    }
-    const spinner = createSpinner(`Next run in ${interval}s...`).start();
-    await delay(interval);
-    spinner.stop();
-  }
-}
-
-// src/cli/commands/copy.ts
-function buildCopyCommand(config2) {
-  return new Command("copy").description("Copy transfers from your inbox to an archive folder").requiredOption(
-    "-f, --folder <folderIdx>",
-    "Archive folder ID where to copy the transfer into",
-    parsePositiveInteger
+// src/cli/commands/download.ts
+function buildDownloadCommand(config2) {
+  return new Command3("download").description("Download transfers from your inbox").option(
+    "-d, --dir <directory>",
+    "Path to directory where transfers will be stored"
   ).option(
     "-i, --interval <interval>",
     "Run in loop, with delay of <interval> seconds between checks",
-    parsePositiveInteger
+    parseInt
+  ).option("-O, --include-old", "Download previously transfers as well", false).option("-S, --include-sent", "Download sent transfers as well", false).option(
+    "-F, --use-filename",
+    "Store downloaded files using their actual filenames",
+    false
   ).action(async (options) => {
     config2.assertFullyConfigured();
     const apiSkp = createSkpApi(config2);
-    const apiSkpV2 = createSkpApiV2(config2);
-    const { folder: folderIdx, interval } = options;
-    await runWithOptionalInterval(interval, async () => {
-      const spinner = createSpinner("Fetching transfers...").start();
-      let transfers;
-      try {
-        transfers = await apiSkpV2.fetchAllTransfers("received", {
-          unread: true,
-          onPage: (loaded, pages) => spinner.text = `Fetching transfers (page ${loaded}/${pages})...`
-        });
-      } catch (error) {
-        spinner.fail();
-        throw error;
+    const apiSkalioId = createSkalioIdApi(config2);
+    const targetBaseDir = options.dir ? path2.resolve(options.dir) : path2.join(downloadsFolder(), "transfers");
+    const location = options.includeSent ? "sentandreceived" : "received";
+    return await runWithOptionalInterval(options.interval, async () => {
+      console.log(`${symbols.triangleRightOutlined} Fetching emails...`);
+      const emails = await apiSkalioId.fetchAllEmails();
+      console.log(`Fetched ${emails.length} emails:`, emails[0]);
+      console.log(`${symbols.triangleRightOutlined} Fetching transfers...`);
+      var transfers = await apiSkp.fetchTransfers({ location });
+      if (!options.includeOld) {
+        transfers = transfers.filter((t) => t.isUnread);
       }
-      if (transfers.length === 0) {
-        spinner.info("No new transfers found");
-        return;
-      }
-      const count = `${transfers.length} transfer${transfers.length > 1 ? "s" : ""}`;
-      spinner.succeed(`Found ${count} to copy`);
-      status();
-      startFrame(`Copy into archive folder ${folderIdx}`);
-      const progress = startProgress({
-        label: "Copying",
-        total: transfers.length,
-        unit: "count"
-      });
-      try {
-        for (const [index, transfer] of transfers.entries()) {
-          await apiSkp.copyTransferToArchive({
-            recipientId: transfer.uid,
-            folderIdx
-          });
-          progress.update(index + 1);
-        }
-      } finally {
-        progress.stop();
-      }
-      endFrame();
-    });
-  });
-}
-
-// src/cli/commands/debug.ts
-import { Command as Command2 } from "@commander-js/extra-typings";
-import colors5 from "ansi-colors";
-import fs2 from "fs-extra";
-import open from "open";
-
-// src/utils/tmpDir.ts
-import * as os2 from "os";
-import * as path from "path";
-function getTmpDir() {
-  return path.join(os2.tmpdir(), constants.tempDirName);
-}
-
-// src/cli/commands/debug.ts
-function addDebugCommands(program2) {
-  const tmpDir = getTmpDir();
-  const tmpBase = new Command2("tmpdir").aliases(["tmp", "tempdir", "temp"]);
-  tmpBase.command("open").description("Open the directory for temporary files created by teambeamjs").action(async () => {
-    open(tmpDir);
-  });
-  tmpBase.command("clean").description("Remove all leftover temporary files").action(async () => {
-    const files = await fs2.pathExists(tmpDir) ? await fs2.readdir(tmpDir) : [];
-    if (files.length === 0) {
-      info(`No temporary files in ${tmpDir}`);
-      return;
-    }
-    startFrame(`Temporary files in ${tmpDir}`);
-    const spinner = createSpinner(
-      `Removing ${files.length} temporary file(s)...`
-    );
-    spinner.start();
-    for (const file of files) {
-      await fs2.remove(`${tmpDir}/${file}`);
-    }
-    spinner.succeed(`Removed ${files.length} temporary file(s)`);
-    endFrame();
-  });
-  const l = Buffer.from("dGVhbWJlYW1qcw==", "base64").toString();
-  const z4 = String.fromCharCode;
-  const bw = 26;
-  const t = z4(9556) + "\u2550".repeat(bw) + z4(9559);
-  const s = z4(9553);
-  const b = z4(9562) + "\u2550".repeat(bw) + z4(9565);
-  const ll = (s2) => "         " + s2;
-  const p = " ".repeat(bw);
-  const m = s + p + s;
-  const d = z4(9617);
-  const dd = d + d;
-  const sp = " ";
-  const pad5 = " ".repeat(5);
-  const c = s + pad5 + dd + sp + l + sp + dd + pad5 + s;
-  const bx = [t, m, c, m, b].map(ll);
-  const cfns = [
-    colors5.redBright,
-    colors5.yellowBright,
-    colors5.greenBright,
-    colors5.cyanBright,
-    colors5.blueBright,
-    colors5.magentaBright
-  ].map((c2) => c2.bold);
-  const cmd = String.fromCharCode(112, 97, 114, 116, 121);
-  const fun = new Command2(cmd).action(() => {
-    let i = 0;
-    process.stdout.write("\x1B[?25l");
-    process.stdout.write("\x1B[0;0H\x1B[0J");
-    const interval = setInterval(() => {
-      const colorFn = cfns[i % cfns.length];
-      process.stdout.write("\x1B[0;0H");
-      console.log("\n");
-      for (const line of bx) {
-        console.log("   " + colorFn(line));
-      }
-      i++;
-    }, 100);
-    setTimeout(() => {
-      clearInterval(interval);
-      process.stdout.write("\x1B[0;0H\x1B[0J");
-      process.stdout.write("\x1B[?25h");
-      process.exit(0);
-    }, 8e3);
-  });
-  const configBase = new Command2("config").description("Inspect or open the config used by teambeamjs").action(() => {
-    const store = config["store"];
-    const path6 = store.path;
-    console.log(colors5.cyanBright.bold("teambeamjs Config Overview\n"));
-    console.log(colors5.gray("Config file location:"));
-    console.log(`  ${path6}
-`);
-    const conf = store.store;
-    if (!conf || Object.keys(conf).length === 0) {
-      console.log(
-        coloredSymbols.warning + colors5.yellow(" No config found or config is empty.\n")
-      );
-    } else {
-      console.log(colors5.cyanBright("Current Config:"));
-      console.log(JSON.stringify(hideSecrets(conf), null, 2), "\n");
-      if (conf.idToken) {
-        try {
-          const decoded = jwtDecode(conf.idToken);
-          console.log(colors5.cyanBright("Decoded ID Token Claims:"));
-          console.log(JSON.stringify(decoded, null, 2), "\n");
-        } catch {
-          console.log(colors5.red("Failed to decode ID token."));
-        }
-      }
-    }
-    try {
-      config.assertFullyConfigured();
-      console.log(coloredSymbols.tick + colors5.green(" Config is valid."));
-    } catch (e) {
-      console.log(
-        coloredSymbols.warning + colors5.red(` Config is invalid: ${e.message}`)
-      );
-    }
-  });
-  configBase.command("open").description("Open the config file in the default editor").action(() => {
-    const path6 = config["store"].path;
-    if (path6) {
-      open(path6);
-    } else {
-      console.log(`${coloredSymbols.info} No config file found.`);
-    }
-  });
-  configBase.command("clear").aliases(["clean", "delete"]).description("Remove all saved config values").action(() => {
-    config.clear();
-    console.log(
-      coloredSymbols.tick + colors5.green(" Cleared all saved config values.")
-    );
-  });
-  [tmpBase, fun, configBase].forEach(
-    (cmd2) => program2.addCommand(cmd2, { hidden: true })
-  );
-}
-var secretKeys = ["password", "otp", "idToken"];
-function hideSecrets(values) {
-  return Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [
-      key,
-      secretKeys.includes(key) && value ? "(hidden)" : value
-    ])
-  );
-}
-
-// src/cli/commands/drop.ts
-import { Command as Command3 } from "@commander-js/extra-typings";
-
-// src/cli/sendTransfer.ts
-import { InvalidOptionArgumentError as InvalidOptionArgumentError4 } from "@commander-js/extra-typings";
-import fs6 from "fs-extra";
-
-// src/services/reservationUploadV2.ts
-import axios5 from "axios";
-import FormData from "form-data";
-import fs3 from "fs";
-var ReservationUploadV2Service = class {
-  constructor(skpApi) {
-    this.skpApi = skpApi;
-  }
-  async uploadFiles({
-    handle,
-    files,
-    onProgress
-  }) {
-    const totalSize = files.reduce((acc, file) => acc + file.size, 0);
-    let completedSize = 0;
-    let chunkSize = constants.initialChunkSize;
-    onProgress(0);
-    for (const file of files) {
-      chunkSize = await this.uploadFile({
-        handle,
-        file,
-        chunkSize,
-        onBytes: (bytes) => {
-          const percent = Math.floor((completedSize + bytes) / totalSize * 100);
-          onProgress(Math.min(percent, 100));
-        }
-      });
-      completedSize += file.size;
-    }
-  }
-  /**
-   * @returns The chunk size to continue with for the next file
-   */
-  async uploadFile({
-    handle,
-    file,
-    chunkSize,
-    onBytes
-  }) {
-    let startByte = 0;
-    let retryCount = 0;
-    while (startByte < file.size) {
-      const endByte = Math.min(startByte + chunkSize, file.size);
-      const chunkStartTime = Date.now();
-      try {
-        await this.skpApi.uploadFileChunk({
-          handle,
-          clientId: file.clientId,
-          formData: createFormData(file, startByte, endByte),
-          startByte,
-          endByte,
-          totalBytes: file.size,
-          onUploadProgress: (event) => onBytes(startByte + event.loaded)
-        });
-      } catch (error) {
-        if (!isRetryable(error) || retryCount >= constants.maxUploadRetries) {
-          throw error;
-        }
-        retryCount++;
-        await delay(
-          Math.min(2 ** retryCount, constants.maxDelayBetweenRetriesSec)
+      if (transfers.length > 0) {
+        console.log(
+          `${symbols.triangleRight} ${transfers.length} transfer${transfers.length > 1 ? "s" : ""} found. Downloading...`
         );
-        startByte = await this.fetchResumeOffset(handle, file);
-        continue;
+        console.log();
+        for (const transfer of transfers) {
+          console.log(
+            `${coloredSymbols.stepPrefix} Transfer ${transfer.recipientId}`
+          );
+          console.log(coloredSymbols.stepGap);
+          const multibar = new cliProgress2.MultiBar(
+            {
+              clearOnComplete: false,
+              hideCursor: true,
+              format: "{prefix} File {filename} |" + colors4.cyan("{bar}") + "| {percentage}%"
+            },
+            cliProgress2.Presets.rect
+          );
+          const recipientFolder = path2.join(
+            targetBaseDir,
+            transfer.recipientId
+          );
+          fs2.mkdirSync(recipientFolder, { recursive: true });
+          for (const file of transfer.files) {
+            const fileName = options.useFilename ? file.name : file.objectId;
+            const filePath = path2.join(recipientFolder, fileName);
+            const bar = multibar.create(file.size, 0, {
+              filename: fileName,
+              prefix: coloredSymbols.stepActive
+            });
+            const fileStream = await apiSkp.streamTransferFile({
+              file,
+              onUploadProgress: ({ loaded }) => {
+                bar.update(loaded, {
+                  prefix: loaded === file.size ? coloredSymbols.stepSuccess : coloredSymbols.stepActive
+                });
+              }
+            });
+            const writeStream = fs2.createWriteStream(filePath);
+            const out = fileStream.pipe(writeStream);
+            await streamPromise(out);
+            bar.update(file.size);
+            bar.stop();
+          }
+          multibar.stop();
+          const updatedTransfer = await apiSkp.fetchTransfer(
+            transfer.recipientId
+          );
+          const jsonPath = path2.join(recipientFolder, "transfer.json");
+          const jsonStream = fs2.createWriteStream(jsonPath);
+          jsonStream.write(JSON.stringify(updatedTransfer, null, 2));
+          jsonStream.end();
+          console.log(coloredSymbols.stepGap);
+          console.log(
+            `${coloredSymbols.stepSuffix} ${colors4.green("Done!")}`
+          );
+          console.log();
+        }
+      } else {
+        console.log(`${symbols.triangleRight} No new transfers found`);
       }
-      retryCount = 0;
-      startByte = endByte;
-      onBytes(startByte);
-      chunkSize = calculateNewChunkSize(
-        (Date.now() - chunkStartTime) / 1e3,
-        chunkSize
-      );
-    }
-    return chunkSize;
-  }
-  async fetchResumeOffset(handle, file) {
-    try {
-      return await this.skpApi.fetchUploadedFileSize({
-        handle,
-        clientId: file.clientId
-      });
-    } catch (error) {
-      if (axios5.isAxiosError(error) && error.response?.status === 404) {
-        return 0;
-      }
-      throw error;
-    }
-  }
-};
-function createFormData(file, startByte, endByte) {
-  const stream = fs3.createReadStream(file.filePath, {
-    start: startByte,
-    end: endByte - 1
-    // `end` is inclusive
+      console.log();
+    });
   });
-  const formData = new FormData();
-  const partHeader = `--${formData.getBoundary()}\r
-Content-Disposition: ${contentDisposition(file.name)}\r
-Content-Type: application/octet-stream\r
-\r
-`;
-  formData.append("file", stream, {
-    knownLength: endByte - startByte,
-    header: partHeader
-  });
-  return formData;
-}
-function contentDisposition(filename) {
-  const asciiFallback = filename.replace(/[^\x20-\x7e]|["\\]/g, "_");
-  const encoded = encodeURIComponent(filename).replace(
-    /['()*]/g,
-    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
-  );
-  return `form-data; name="file"; filename="${asciiFallback}"; filename*=utf-8''${encoded}`;
-}
-function isRetryable(error) {
-  if (!axios5.isAxiosError(error)) return false;
-  if (!error.response) return true;
-  const status2 = error.response.status;
-  if (status2 < 400 || status2 >= 500) return true;
-  return [408, 416, 429].includes(status2);
-}
-function calculateNewChunkSize(durationSec, currentSize) {
-  const factor = constants.idealChunkUploadDuration / Math.max(durationSec, 1);
-  const newSize = Math.round(currentSize * factor);
-  return Math.min(newSize, constants.maxChunkSize);
 }
 
-// src/services/zip.ts
-import { ZipArchive } from "archiver";
-import { createWriteStream } from "fs";
-import * as fs4 from "fs-extra";
-import * as path2 from "path";
-var ZipService = class {
-  constructor(overrideTmpDir) {
-    this.tmpDir = overrideTmpDir ?? getTmpDir();
-  }
-  /**
-   * Zips the contents of the given directory and stores the archive
-   * in the temp/teambeamjs directory with a unique name.
-   * @param dirPath Path to the directory to zip
-   * @returns The full path to the created zip file
-   */
-  async zipDirectory(dirPath) {
-    await fs4.ensureDir(this.tmpDir);
-    const dirName = path2.basename(dirPath);
-    let zipPath = path2.join(this.tmpDir, `${dirName}.zip`);
-    let counter = 1;
-    while (await fs4.pathExists(zipPath)) {
-      zipPath = path2.join(this.tmpDir, `${dirName}_${counter++}.zip`);
-    }
-    try {
-      await this.createZip(dirPath, zipPath);
-      return zipPath;
-    } catch (error) {
-      await fs4.remove(zipPath).catch(() => {
-      });
-      throw new Error(`Failed to create zip: ${error.message}`);
-    }
-  }
-  async createZip(sourceDir, outPath) {
-    return new Promise((resolve2, reject) => {
-      const output = createWriteStream(outPath);
-      const archive = new ZipArchive({ zlib: { level: 0 } });
-      output.on("close", () => resolve2());
-      output.on("error", (err) => reject(err));
-      archive.on("error", (err) => reject(err));
-      archive.pipe(output);
-      archive.directory(sourceDir, false);
-      archive.finalize();
-    });
-  }
-};
-
-// src/utils/files.ts
-import { InvalidArgumentError as InvalidArgumentError2 } from "@commander-js/extra-typings";
-import fs5 from "fs-extra";
-import path3 from "path";
-function checkFiles(filePaths) {
-  for (const filePath of filePaths) {
-    if (!fs5.existsSync(filePath)) {
-      throw new InvalidArgumentError2(
-        `Provided file does not exist: '${filePath}'`
-      );
-    }
-    const stat = fs5.statSync(filePath);
-    if (!stat.isDirectory() && !stat.isFile()) {
-      throw new InvalidArgumentError2(
-        `Unsupported file type found for '${filePath}'`
-      );
-    }
-    if (stat.isFile() && stat.size === 0) {
-      throw new InvalidArgumentError2(
-        `Empty files cannot be uploaded: '${filePath}'`
-      );
-    }
-  }
-}
-async function prepareFiles(filePaths, zipService) {
-  const localFiles = [];
-  const temporaryFiles = [];
-  const reservationFiles = [];
-  for (const [i, filePath] of filePaths.entries()) {
-    const stat = fs5.statSync(filePath);
-    if (stat.isDirectory()) {
-      const spinner = createSpinner(
-        `Creating zip file for '${filePath}'...`
-      ).start();
-      const zipPath = await zipService.zipDirectory(filePath).catch((error) => {
-        spinner.fail();
-        throw error;
-      });
-      spinner.succeed(`Created zip file for '${filePath}'`);
-      const zipStat = fs5.statSync(zipPath);
-      localFiles.push(zipPath);
-      temporaryFiles.push(zipPath);
-      reservationFiles.push({
-        name: path3.basename(zipPath),
-        size: zipStat.size,
-        id: `${i}`
-      });
-      continue;
-    }
-    localFiles.push(filePath);
-    reservationFiles.push({
-      name: path3.basename(filePath),
-      size: stat.size,
-      id: `${i}`
-    });
-  }
-  return { localFiles, temporaryFiles, reservationFiles };
-}
+// src/cli/commands/init.ts
+import { Command as Command4 } from "@commander-js/extra-typings";
+import colors6 from "ansi-colors";
+import { z as z2 } from "zod";
 
 // src/utils/input.ts
-import { InvalidOptionArgumentError as InvalidOptionArgumentError3 } from "@commander-js/extra-typings";
-import colors6 from "ansi-colors";
+import colors5 from "ansi-colors";
 import inquirer from "inquirer";
+import ora3 from "ora";
 import { z } from "zod";
 
 // src/utils/entities.ts
 var mapRecipients = (type, list) => list?.map((email) => ({ email, type })) || [];
 
 // src/utils/input.ts
-var prompt = inquirer.createPromptModule({ output: process.stderr });
 async function getOrPromptInput({
   key,
   message,
@@ -1396,17 +854,14 @@ async function getOrPromptInput({
 }) {
   if (flagValue !== void 0) {
     if (validate) {
-      const result2 = await validate(flagValue);
-      if (result2 !== true) {
-        throw new Error(`Invalid value for --${key}: ${result2}`);
+      const result = await validate(flagValue);
+      if (result !== true) {
+        throw new Error(`Invalid value for --${key}: ${result}`);
       }
     }
     return flagValue;
   }
-  if (!isInteractive()) {
-    return await useDefaultOrFail({ key, defaultValue, validate });
-  }
-  const { value } = await prompt([
+  const { value } = await inquirer.prompt([
     {
       type: "input",
       name: "value",
@@ -1417,26 +872,6 @@ async function getOrPromptInput({
   ]);
   return value;
 }
-async function useDefaultOrFail({
-  key,
-  defaultValue,
-  validate
-}) {
-  if (defaultValue === void 0) {
-    throw new InvalidOptionArgumentError3(
-      `Missing --${key}, and there is no terminal to ask for it`
-    );
-  }
-  if (validate) {
-    const result2 = await validate(defaultValue);
-    if (result2 !== true) {
-      throw new InvalidOptionArgumentError3(
-        `Invalid value for --${key}: ${result2}`
-      );
-    }
-  }
-  return defaultValue;
-}
 async function getOrPromptSecret({
   key,
   message,
@@ -1446,18 +881,15 @@ async function getOrPromptSecret({
 }) {
   if (flagValue !== void 0) {
     if (validate) {
-      const result2 = await validate(flagValue);
-      if (result2 !== true) {
-        throw new Error(`Invalid value for --${key}: ${result2}`);
+      const result = await validate(flagValue);
+      if (result !== true) {
+        throw new Error(`Invalid value for --${key}: ${result}`);
       }
     }
     return flagValue;
   }
-  if (!isInteractive()) {
-    return await useDefaultOrFail({ key, defaultValue, validate });
-  }
   if (defaultValue) {
-    const { overwrite } = await prompt([
+    const { overwrite } = await inquirer.prompt([
       {
         type: "confirm",
         name: "overwrite",
@@ -1467,14 +899,14 @@ async function getOrPromptSecret({
     ]);
     if (!overwrite) {
       if (validate) {
-        const spinner = createSpinner(
-          `${message} ${colors6.cyan("*".repeat(defaultValue.length))}`
+        const spinner = ora3(
+          `${message} ${colors5.cyan("*".repeat(defaultValue.length))}`
         );
         spinner.start();
-        const result2 = await validate(defaultValue);
-        if (result2 !== true) {
+        const result = await validate(defaultValue);
+        if (result !== true) {
           spinner.fail();
-          throw new Error(`Invalid value for --${key}: ${result2}`);
+          throw new Error(`Invalid value for --${key}: ${result}`);
         } else {
           spinner.succeed();
         }
@@ -1482,7 +914,7 @@ async function getOrPromptSecret({
       return defaultValue;
     }
   }
-  const { value } = await prompt([
+  const { value } = await inquirer.prompt([
     {
       type: "password",
       name: "value",
@@ -1503,17 +935,14 @@ async function getOrPromptEditor({
 }) {
   if (flagValue !== void 0) {
     if (validate) {
-      const result2 = await validate(flagValue);
-      if (result2 !== true) {
-        throw new Error(`Invalid value for --${key}: ${result2}`);
+      const result = await validate(flagValue);
+      if (result !== true) {
+        throw new Error(`Invalid value for --${key}: ${result}`);
       }
     }
     return flagValue;
   }
-  if (!isInteractive()) {
-    return defaultValue ?? "";
-  }
-  const { value } = await prompt([
+  const { value } = await inquirer.prompt([
     {
       type: "editor",
       name: "value",
@@ -1526,11 +955,6 @@ async function getOrPromptEditor({
   return value;
 }
 async function promptRecipients() {
-  if (!isInteractive()) {
-    throw new InvalidOptionArgumentError3(
-      "No recipients given and no terminal to ask for them, pass them with --to, --cc or --bcc"
-    );
-  }
   const recipients = [];
   while (recipients.length == 0) {
     for (const type of ["to", "cc", "bcc"]) {
@@ -1543,20 +967,20 @@ async function promptRecipients() {
   return recipients;
 }
 async function promptRecipientsOfType(type) {
-  const { addRecipients } = await prompt([
+  const { addRecipients } = await inquirer.prompt([
     {
       type: "confirm",
       name: "addRecipients",
-      message: `Add recipients of type '${type}'?`,
+      message: `$Add recipients of tyoe '${type}'?`,
       default: false
     }
   ]);
   if (!addRecipients) {
     return [];
   }
-  const recipients = [];
+  let recipients = [];
   while (true) {
-    const { email } = await prompt([
+    const { email } = await inquirer.prompt([
       {
         type: "input",
         name: "email",
@@ -1570,7 +994,7 @@ async function promptRecipientsOfType(type) {
       }
     ]);
     recipients.push(email);
-    const { addMore } = await prompt([
+    const { addMore } = await inquirer.prompt([
       {
         type: "confirm",
         name: "addMore",
@@ -1579,7 +1003,7 @@ async function promptRecipientsOfType(type) {
       }
     ]);
     if (!addMore) {
-      console.error(
+      console.log(
         `Added ${recipients.length} '${type}' recipients:`,
         recipients.reduce((prev, curr) => prev + ", " + curr),
         ""
@@ -1600,16 +1024,14 @@ async function getOrPromptTtl({
       }),
       z.undefined()
     ]);
-    const result2 = schema.safeParse(flagValue);
-    if (result2.error) {
-      throw Error(result2.error.issues[0].message);
+    const result = schema.safeParse(flagValue);
+    if (result.error) {
+      throw Error(result.error.issues[0].message);
     } else {
       return flagValue;
     }
-  } else if (!isInteractive()) {
-    return defaultValue;
   } else {
-    const input = (await prompt([
+    const input = (await inquirer.prompt([
       {
         type: "list",
         name: "ttl",
@@ -1625,305 +1047,22 @@ async function getOrPromptTtl({
   }
 }
 
-// src/cli/sendTransfer.ts
-async function sendTransfer({
-  apiSkpV2,
-  paths,
-  createReservation,
-  collectDetails,
-  frameTitle
-}) {
-  checkFiles(paths);
-  const details = await collectDetails();
-  status();
-  startFrame(frameTitle(details));
-  let temporaryFiles = [];
-  let handle;
-  let progress;
-  let confirmed = false;
-  const cleanup = async () => {
-    if (handle && !confirmed) {
-      await apiSkpV2.cancelReservation(handle).catch(() => {
-      });
-    }
-    for (const tempFile of temporaryFiles) {
-      await fs6.remove(tempFile);
-    }
-  };
-  process.on("SIGINT", async () => {
-    progress?.stop();
-    await cleanup();
-    cancelFrame();
-    process.exit(130);
-  });
-  try {
-    const prepared = await prepareFiles(paths, new ZipService());
-    const { localFiles, reservationFiles } = prepared;
-    temporaryFiles = prepared.temporaryFiles;
-    const spinner = createSpinner("Creating reservation...").start();
-    try {
-      handle = await createReservation();
-      if (Object.keys(details).length > 0) {
-        handle.reservation = await apiSkpV2.updateReservation(handle, details);
-      }
-    } catch (error) {
-      spinner.fail();
-      throw error;
-    }
-    spinner.succeed("Created reservation");
-    const files = localFiles.map((filePath, i) => ({
-      clientId: `${i}`,
-      filePath,
-      name: reservationFiles[i].name,
-      size: reservationFiles[i].size
-    }));
-    const uploadProgress = startProgress({ label: "Uploading", total: 100 });
-    progress = uploadProgress;
-    try {
-      await new ReservationUploadV2Service(apiSkpV2).uploadFiles({
-        handle,
-        files,
-        onProgress: (value) => uploadProgress.update(value)
-      });
-    } finally {
-      uploadProgress.stop();
-      progress = void 0;
-    }
-    const { transfers } = await apiSkpV2.confirmReservation(handle);
-    confirmed = true;
-    return { reservation: handle.reservation, transfers };
-  } finally {
-    await cleanup();
-  }
-}
-async function resolveTransferPassword(flagValue, required) {
-  if (typeof flagValue === "string") {
-    if (flagValue.length <= 0) {
-      throw new InvalidOptionArgumentError4("Password must not be empty");
-    }
-    return flagValue;
-  }
-  if (flagValue === void 0 && !required) return void 0;
-  if (flagValue === void 0 && !isInteractive()) {
-    throw new InvalidOptionArgumentError4(
-      "This TeamBeam server requires a transfer password, pass it with --password"
-    );
-  }
-  if (flagValue === void 0) {
-    info("This TeamBeam server requires a transfer password");
-  }
-  return await getOrPromptSecret({
-    key: "password",
-    message: "Transfer password:",
-    validate: (input) => {
-      if (input.length <= 0) return "Please provide a transfer password";
-      return true;
-    }
-  });
-}
-
-// src/cli/commands/drop.ts
-function buildDropCommand(config2) {
-  return new Command3("drop").description("Upload files and get a download link to share yourself").option(
-    "-P, --password [password]",
-    "Transfer password (prompts if no value given)"
-  ).argument("<files...>", "Files and folders to upload (folders are zipped)").action(async (args, options) => {
-    config2.assertFullyConfigured();
-    const apiSkpV2 = createSkpApiV2(config2);
-    const { reservation, transfers } = await sendTransfer({
-      apiSkpV2,
-      paths: args,
-      createReservation: () => apiSkpV2.createDropReservation(),
-      collectDetails: async () => {
-        const { requiredProtectionLevel } = await apiSkpV2.fetchEnvironment();
-        const password = await resolveTransferPassword(
-          options.password,
-          requiredProtectionLevel === "password"
-        );
-        return password ? { protection: "password", password } : {};
-      },
-      frameTitle: () => "Drop transfer"
-    });
-    const ttl = reservation.ttl;
-    if (ttl) {
-      const expiresAt = new Date(Date.now() + ttl * 24 * 60 * 60 * 1e3);
-      info(
-        `Expires on ${expiresAt.toLocaleDateString("en-CA")} (${ttl} day${ttl === 1 ? "" : "s"})`
-      );
-    }
-    const link = `${config2.get("host")}/transfer/get/${transfers[0].uid}`;
-    endFrameWithResult({ summary: "Link:", results: [link] });
-  });
-}
-
-// src/cli/commands/download.ts
-import { Command as Command4 } from "@commander-js/extra-typings";
-import downloadsFolder from "downloads-folder";
-import * as fs7 from "fs";
-import * as path5 from "path";
-
-// src/utils/fileNames.ts
-import path4 from "path";
-var unsafeCharacters = /[<>:"/\\|?*\u0000-\u001f]/g;
-function uniqueSafeFileNames(names, fallbacks, reserved = []) {
-  const taken = new Set(reserved.map((name) => name.toLowerCase()));
-  return names.map((name, index) => {
-    const unique = makeUnique(safeFileName(name) ?? fallbacks[index], taken);
-    taken.add(unique.toLowerCase());
-    return unique;
-  });
-}
-function safeFileName(name) {
-  const lastPart = name.split(/[/\\]/).pop() ?? "";
-  const cleaned = lastPart.replace(unsafeCharacters, "_").replace(/[. ]+$/, "").trim();
-  return cleaned === "" ? void 0 : cleaned;
-}
-function makeUnique(name, taken) {
-  if (!taken.has(name.toLowerCase())) return name;
-  const { name: base, ext } = path4.parse(name);
-  for (let counter = 2; ; counter++) {
-    const candidate = `${base} (${counter})${ext}`;
-    if (!taken.has(candidate.toLowerCase())) return candidate;
-  }
-}
-
-// src/utils/stream.ts
-function streamPromise(stream) {
-  return new Promise((resolve2, reject) => {
-    stream.on("end", () => {
-      resolve2();
-    });
-    stream.on("finish", () => {
-      resolve2();
-    });
-    stream.on("error", (error) => {
-      reject(error);
-    });
-  });
-}
-
-// src/cli/commands/download.ts
-function buildDownloadCommand(config2) {
-  return new Command4("download").description("Download transfers from your inbox").option(
-    "-d, --dir <directory>",
-    "Path to directory where transfers will be stored"
-  ).option(
-    "-i, --interval <interval>",
-    "Run in loop, with delay of <interval> seconds between checks",
-    parsePositiveInteger
-  ).option(
-    "-O, --include-old",
-    "Download already opened transfers as well",
-    false
-  ).option("-S, --include-sent", "Download sent transfers as well", false).option(
-    "-F, --use-filename",
-    "Store downloaded files using their actual filenames",
-    false
-  ).action(async (options) => {
-    config2.assertFullyConfigured();
-    const apiSkpV2 = createSkpApiV2(config2);
-    const targetBaseDir = options.dir ? path5.resolve(options.dir) : path5.join(downloadsFolder(), "transfers");
-    return await runWithOptionalInterval(options.interval, async () => {
-      const spinner = createSpinner("Fetching transfers...").start();
-      let transfers;
-      try {
-        transfers = await fetchTransfersToDownload(
-          apiSkpV2,
-          {
-            includeOld: options.includeOld,
-            includeSent: options.includeSent
-          },
-          (text) => spinner.text = text
-        );
-      } catch (error) {
-        spinner.fail();
-        throw error;
-      }
-      if (transfers.length === 0) {
-        spinner.info("No new transfers found");
-        return;
-      }
-      spinner.succeed(
-        `Found ${transfers.length} transfer${transfers.length > 1 ? "s" : ""}`
-      );
-      for (const transfer of transfers) {
-        status();
-        startFrame(`Transfer ${transfer.uid}`);
-        const transferFolder = path5.join(targetBaseDir, transfer.uid);
-        fs7.mkdirSync(transferFolder, { recursive: true });
-        const fileNames = options.useFilename ? uniqueSafeFileNames(
-          transfer.objects.map((object) => object.name ?? ""),
-          transfer.objects.map((object) => object.uid),
-          ["transfer.json"]
-        ) : transfer.objects.map((object) => object.uid);
-        for (const [index, object] of transfer.objects.entries()) {
-          const filePath = path5.join(transferFolder, fileNames[index]);
-          const progress = startProgress({
-            label: `File ${fileNames[index]}`,
-            total: object.contentLength
-          });
-          try {
-            const fileStream = await apiSkpV2.streamTransferObject({
-              object,
-              onDownloadProgress: ({ loaded }) => progress.update(loaded)
-            });
-            await streamPromise(
-              fileStream.pipe(fs7.createWriteStream(filePath))
-            );
-            progress.update(object.contentLength);
-          } finally {
-            progress.stop();
-          }
-        }
-        const updatedTransfer = await apiSkpV2.fetchTransfer(transfer.uid);
-        fs7.writeFileSync(
-          path5.join(transferFolder, "transfer.json"),
-          JSON.stringify(updatedTransfer, null, 2)
-        );
-        endFrameWithResult({
-          summary: "Saved to",
-          results: [transferFolder],
-          display: [displayPath(transferFolder)]
-        });
-      }
-    });
-  });
-}
-async function fetchTransfersToDownload(apiSkpV2, { includeOld, includeSent }, onProgress) {
-  const unread = includeOld ? void 0 : true;
-  const listName = includeSent ? "received transfers" : "transfers";
-  const transfers = await apiSkpV2.fetchAllTransfers("received", {
-    unread,
-    onPage: (loaded, pages) => onProgress(`Fetching ${listName} (page ${loaded}/${pages})...`)
-  });
-  if (includeSent) {
-    const groups = await apiSkpV2.fetchAllTransfers("sent", {
-      unread,
-      onPage: (loaded, pages) => onProgress(`Fetching sent transfers (page ${loaded}/${pages})...`)
-    });
-    const recipients = groups.flatMap((group) => group.recipients);
-    for (const [index, recipient] of recipients.entries()) {
-      onProgress(
-        `Fetching sent transfers (transfer ${index + 1}/${recipients.length})...`
-      );
-      transfers.push(await apiSkpV2.fetchTransfer(recipient.transferUid));
-    }
-  }
-  return transfers;
+// src/utils/totp.ts
+import { authenticator } from "otplib";
+function generateTotpCode(secret) {
+  return authenticator.generate(secret);
 }
 
 // src/cli/commands/init.ts
-import { Command as Command5 } from "@commander-js/extra-typings";
-import { z as z2 } from "zod";
 function buildInitCommand(config2) {
-  return new Command5("init").description("Initialize configuration for teambeamjs").option("-H, --host <host>", "API server hostname").option("-e, --email <email>", "Email address").option("-p --password <password>", "Password").option("-o --otp <otp>", "OTP secret (Base32)").action(async (options) => {
+  return new Command4("init").description("Initialize configuration for teambeamjs").option("-H, --host <host>", "API server hostname").option("-e, --email <email>", "Email address").option("-p --password <password>", "Password").option("-o --otp <otp>", "OTP secret (Base32)").action(async (options) => {
     const previous = {
       host: config2.get("host"),
       email: config2.get("email"),
       password: config2.get("password"),
       otp: config2.get("otp")
     };
-    let environment;
+    var environment;
     const host = await getOrPromptInput({
       key: "host",
       message: "API Host:",
@@ -1942,10 +1081,10 @@ function buildInitCommand(config2) {
         }).safeParse(input).error)
           return "Must be a valid URL with no path and no trailing slash";
         const apiSkalioId2 = createSkalioIdApi(config2, input);
-        const apiSkpV2 = createSkpApiV2(config2, input);
+        const apiSkp = createSkpApi(config2, input);
         let environmentSkp;
         try {
-          environmentSkp = await apiSkpV2.fetchEnvironment();
+          environmentSkp = await apiSkp.fetchEnvironment();
           environment = await apiSkalioId2.fetchEnvironment();
           return true;
         } catch (error) {
@@ -2010,8 +1149,11 @@ Consider downgrading to a previous version.`;
           "StateError: should have obtained either ID- or MFA token by now"
         );
       } else {
-        info(
-          `OTP secret provided but not needed for account '${email}', ignoring it`
+        console.log(
+          coloredSymbols.info + colors6.yellow(
+            ` OTP secret '${options.otp}' provided but not needed for account '${email}', ignoring
+`
+          )
         );
       }
     }
@@ -2046,88 +1188,361 @@ Consider downgrading to a previous version.`;
     }
     if (idToken === null)
       throw new Error("StateError: should have obtained idToken by now");
-    status();
-    startFrame(`Login at ${host}`);
-    done(`Logged in as ${email}`);
+    console.log(
+      `${coloredSymbols.stepDone} ${colors6.green("Successfully logged in")}`
+    );
     config2.set({ host, email, password, idToken, otp });
-    done(`Saved the config at ${displayPath(config2["store"].path)}`);
-    endFrame();
+    console.log(
+      `${coloredSymbols.stepDone} ${colors6.green("Config has been saved")} at ${colors6.italic(config2["store"].path)}`
+    );
   });
 }
 
 // src/cli/commands/upload.ts
 import {
-  Command as Command6,
-  InvalidOptionArgumentError as InvalidOptionArgumentError5
+  Command as Command5,
+  InvalidArgumentError,
+  InvalidOptionArgumentError
 } from "@commander-js/extra-typings";
+import colors7 from "ansi-colors";
+import cliProgress3 from "cli-progress";
+import fs5 from "fs-extra";
+import ora4, { oraPromise } from "ora";
+import path4 from "path";
 import { z as z3 } from "zod";
+
+// src/services/transferUpload.ts
+import axios4 from "axios";
+import FormData from "form-data";
+import fs3 from "fs";
+var TransferUploadService = class {
+  constructor(skpApi) {
+    this.skpApi = skpApi;
+  }
+  async uploadTransfer({
+    filePaths,
+    reservationRequest,
+    onProgress,
+    onReservationCreated,
+    onReservationConfirm
+  }) {
+    const totalFilesSize = reservationRequest.files.reduce(
+      (acc, file) => acc + file.size,
+      0
+    );
+    onProgress(0);
+    let completedUploadSize = 0;
+    let currentUploadSize = 0;
+    const pushProgress = (uploadedBytes, startByte) => {
+      currentUploadSize = completedUploadSize + startByte + uploadedBytes;
+      let uploadProgress = Math.floor(
+        currentUploadSize / totalFilesSize * 100
+      );
+      onProgress(Math.min(uploadProgress, 100));
+    };
+    const reservation = await this.skpApi.createReservation(reservationRequest);
+    onReservationCreated();
+    const uploadDataList = filePaths.map((filePath, i) => ({
+      reservedFile: reservation.files.find((f) => f.id === `${i}`),
+      filePath,
+      startByte: 0
+    }));
+    for (const uploadData of uploadDataList) {
+      await this.initiateUpload({
+        currentChunkSize: constants.initialChunkSize,
+        uploadData,
+        reservationToken: reservation.token,
+        shouldCheckUploadedFileSize: false,
+        retryCount: 0,
+        pushProgress
+      });
+      completedUploadSize += uploadData.reservedFile.size;
+    }
+    onReservationConfirm();
+    const result = await this.skpApi.confirmReservation(reservation.token);
+    await delay(2);
+    return result;
+  }
+  async initiateUpload(props) {
+    if (props.shouldCheckUploadedFileSize) {
+      try {
+        props.uploadData.startByte = await this.skpApi.fetchUploadedFileSize(
+          props.uploadData.reservedFile.objectId,
+          props.reservationToken
+        );
+      } catch (error) {
+        if (props.retryCount >= constants.maxUploadRetries) throw error;
+        if (axios4.isAxiosError(error) && error.response?.status === 404) {
+          props.uploadData.startByte = 0;
+        } else {
+          return await this.retryUpload(props);
+        }
+      }
+    }
+    props.uploadData.endByte = Math.min(
+      props.uploadData.startByte + props.currentChunkSize,
+      props.uploadData.reservedFile.size
+    );
+    props.uploadData.formData = await this.createUploadFormData(
+      props.uploadData,
+      props.reservationToken
+    );
+    try {
+      const chunkUploadStartTime = Date.now();
+      const response = await this.skpApi.uploadFileChunk({
+        startByte: props.uploadData.startByte,
+        endByte: props.uploadData.endByte,
+        formData: props.uploadData.formData,
+        totalBytes: props.uploadData.reservedFile.size,
+        onUploadProgress: (event) => props.pushProgress(event.loaded, props.uploadData.startByte)
+      });
+      props.retryCount = 0;
+      const duration = Math.floor((Date.now() - chunkUploadStartTime) / 1e3);
+      const newChunkSize = this.calculateNewChunkSize(
+        duration,
+        props.currentChunkSize
+      );
+      if (response.size < props.uploadData.reservedFile.size) {
+        props.uploadData.startByte = response.size;
+        return await this.initiateUpload({
+          ...props,
+          currentChunkSize: newChunkSize,
+          shouldCheckUploadedFileSize: false
+        });
+      }
+    } catch (error) {
+      if (props.retryCount >= constants.maxUploadRetries) throw error;
+      return await this.retryUpload(props);
+    }
+  }
+  async retryUpload(props) {
+    props.retryCount++;
+    const wait = Math.min(
+      2 ** props.retryCount,
+      constants.maxDelayBetweenRetriesSec
+    );
+    await delay(wait);
+    props.uploadData.startByte = 0;
+    props.shouldCheckUploadedFileSize = true;
+    return await this.initiateUpload(props);
+  }
+  async createUploadFormData(uploadData, token) {
+    const stream = fs3.createReadStream(uploadData.filePath, {
+      start: uploadData.startByte,
+      end: uploadData.endByte - 1
+      // `end` is inclusive
+    });
+    const formData = new FormData();
+    formData.append("objectId", uploadData.reservedFile.objectId);
+    formData.append("authToken", token);
+    formData.append("f", stream, {
+      filename: uploadData.reservedFile.name,
+      knownLength: uploadData.endByte - uploadData.startByte
+    });
+    return formData;
+  }
+  calculateNewChunkSize(duration, currentSize) {
+    const factor = constants.idealChunkUploadDuration / duration;
+    const newSize = Math.round(currentSize * factor);
+    return Math.min(newSize, constants.maxChunkSize);
+  }
+};
+
+// src/services/zip.ts
+import archiver from "archiver";
+import { createWriteStream as createWriteStream2 } from "fs";
+import * as fs4 from "fs-extra";
+import * as path3 from "path";
+var ZipService = class {
+  constructor(overrideTmpDir) {
+    this.tmpDir = overrideTmpDir ?? getTmpDir();
+  }
+  /**
+   * Zips the contents of the given directory and stores the archive
+   * in the temp/teambeamjs directory with a unique name.
+   * @param dirPath Path to the directory to zip
+   * @returns The full path to the created zip file
+   */
+  async zipDirectory(dirPath) {
+    await fs4.ensureDir(this.tmpDir);
+    const dirName = path3.basename(dirPath);
+    let zipPath = path3.join(this.tmpDir, `${dirName}.zip`);
+    let counter = 1;
+    while (await fs4.pathExists(zipPath)) {
+      zipPath = path3.join(this.tmpDir, `${dirName}_${counter++}.zip`);
+    }
+    try {
+      await this.createZip(dirPath, zipPath);
+      return zipPath;
+    } catch (error) {
+      await fs4.remove(zipPath).catch(() => {
+      });
+      throw new Error(`Failed to create zip: ${error.message}`);
+    }
+  }
+  async createZip(sourceDir, outPath) {
+    return new Promise((resolve2, reject) => {
+      const output = createWriteStream2(outPath);
+      const archive = archiver("zip", { zlib: { level: 0 } });
+      output.on("close", () => resolve2());
+      output.on("error", (err) => reject(err));
+      archive.on("error", (err) => reject(err));
+      archive.pipe(output);
+      archive.directory(sourceDir, false);
+      archive.finalize();
+    });
+  }
+};
+
+// src/cli/commands/upload.ts
 function buildUploadCommand(config2) {
-  return new Command6("upload").description("Send a transfer").option("-T, --to <emails...>", "Recipients").option("-C, --cc <emails...>", "Recipients in copy").option("-B, --bcc <emails...>", "Recipients in blind copy").option("-s, --subject <subject>", "Transfer subject").option("-m, --message <message>", "Transfer message").option("-t, --ttl <ttl>", "Time to live in days", parsePositiveInteger).option("-P, --password [password]", "Transfer password").argument("<files...>", "Files of the transfer").action(async (args, options) => {
+  return new Command5("upload").description("Send a transfer").option("-T, --to <emails...>", "Recipients").option("-C, --cc <emails...>", "Recipients in copy").option("-B, --bcc <emails...>", "Recipients in blind copy").option("-s, --subject <subject>", "Transfer subject").option("-m, --message <message>", "Transfer message").option("-t, --ttl <ttl>", "Time to live in days", parseInt).option("-P, --password [password]", "Transfer password").argument("<files...>", "Files of the transfer").action(async (args, options) => {
     config2.assertFullyConfigured();
-    const apiSkpV2 = createSkpApiV2(config2);
-    const { transfers } = await sendTransfer({
-      apiSkpV2,
-      paths: args,
-      createReservation: () => apiSkpV2.createP2pReservation(),
-      collectDetails: async () => {
-        const recipients = prepareFlagRecipients({
+    const apiSkp = createSkpApi(config2);
+    const zipService = new ZipService();
+    const uploadService = new TransferUploadService(apiSkp);
+    const { localFiles, temporaryFiles, reservationFiles } = await prepareFiles(args, zipService);
+    const cleanup = async () => {
+      for (const tempFile of temporaryFiles) {
+        await fs5.remove(tempFile);
+      }
+    };
+    process.on("SIGINT", async () => {
+      await cleanup();
+      process.exit(1);
+    });
+    try {
+      const recipients = [
+        ...prepareFlagRecipients({
           to: options.to,
           cc: options.cc,
           bcc: options.bcc
-        });
-        if (recipients.length == 0) {
-          recipients.push(...await promptRecipients());
-        }
-        const subject = await getOrPromptInput({
-          key: "subject",
-          message: "Subject:",
-          flagValue: options.subject
-        });
-        const message = await getOrPromptEditor({
-          key: "message",
-          message: "Message:",
-          flagValue: options.message
-        });
-        const environment = await apiSkpV2.fetchEnvironment();
-        const ttl = await getOrPromptTtl({
-          flagValue: options.ttl,
-          defaultValue: environment.defaultTtl,
-          values: environment.availableTtl
-        });
-        const password = await resolveTransferPassword(
-          options.password,
-          environment.requiredProtectionLevel === "password"
-        );
-        return {
-          recipients: recipients.map(({ email, type }) => ({
-            email,
-            destinationType: type
-          })),
-          subject,
-          message,
-          ttl,
-          ...password ? { protection: "password", password } : {}
-        };
-      },
-      frameTitle: ({ recipients = [] }) => recipients.length === 1 ? `Transfer to ${recipients[0].email}` : `Transfer to ${recipients.length} recipients`
-    });
-    const links = [];
-    for (const { uid } of transfers) {
-      const { recipientAddress } = await apiSkpV2.fetchTransfer(uid);
-      links.push({
-        address: recipientAddress,
-        link: `${config2.get("host")}/transfer/get/${uid}`
+        })
+      ];
+      if (recipients.length == 0) {
+        const recipientsInput = await promptRecipients();
+        recipients.push(...recipientsInput);
+      }
+      const subject = await getOrPromptInput({
+        key: "subject",
+        message: "Subject:",
+        flagValue: options.subject
       });
+      const message = await getOrPromptEditor({
+        key: "message",
+        message: "Message:",
+        flagValue: options.message
+      });
+      const { default: ttlDefault, values: ttlValues } = (await apiSkp.fetchEnvironment()).expiration;
+      const ttl = await getOrPromptTtl({
+        flagValue: options.ttl,
+        defaultValue: ttlDefault,
+        values: ttlValues
+      });
+      const transferPassword = options.password === void 0 ? void 0 : options.password === true ? await getOrPromptSecret({
+        key: "password",
+        message: "Transfer password: ",
+        validate: (input) => {
+          if (input.length <= 0)
+            return "Please provide a transfer password";
+          return true;
+        }
+      }) : options.password;
+      const protection = transferPassword ? { enabled: true, key: transferPassword } : void 0;
+      const reservationRequest = {
+        receivers: recipients,
+        subject,
+        description: message,
+        protection,
+        ttl,
+        files: reservationFiles
+      };
+      const progressBar = new cliProgress3.SingleBar(
+        {
+          format: "{prefix} Transfer upload |" + colors7.cyan("{bar}") + "| {percentage}%"
+        },
+        cliProgress3.Presets.rect
+      );
+      const spinnerCreate = ora4({
+        text: "Creating reservation...",
+        isEnabled: false,
+        isSilent: true
+      });
+      const spinnerConfirm = ora4({
+        text: "Confirming reservation...",
+        isEnabled: false,
+        isSilent: true
+      });
+      spinnerCreate.start();
+      const result = await uploadService.uploadTransfer({
+        filePaths: localFiles,
+        reservationRequest,
+        onProgress: (progress) => {
+          progressBar.update(progress, {
+            prefix: progress === 100 ? coloredSymbols.tick : symbols.triangleRight
+          });
+        },
+        onReservationCreated: () => {
+          spinnerCreate.succeed("Created reservation");
+          progressBar.start(100, 0, { prefix: symbols.triangleRight });
+        },
+        onReservationConfirm: () => {
+          progressBar.stop();
+          spinnerConfirm.start();
+        }
+      });
+      spinnerConfirm.succeed("Confirmed reservation");
+      console.log(
+        `${coloredSymbols.tick} ${colors7.green.bold("Successfully uploaded transfer")}`
+      );
+      console.log(
+        `  ${colors7.italic(`${config2.get("host")}/transfer/get/${result.result[0].recipientId}`)}`
+      );
+    } finally {
+      await cleanup();
     }
-    const width = Math.max(...links.map(({ address }) => address.length));
-    endFrameWithResult({
-      summary: links.length === 1 ? "Sent to" : `Sent to ${links.length} recipients`,
-      results: links.map(({ address, link }) => `${address}	${link}`),
-      display: links.length === 1 ? [`${links[0].address}: ${links[0].link}`] : links.map(
-        ({ address, link }) => `${address.padEnd(width)}  ${link}`
-      )
-    });
   });
+}
+async function prepareFiles(filePaths, zipService) {
+  const localFiles = [];
+  const temporaryFiles = [];
+  const reservationFiles = [];
+  for (var [i, filePath] of filePaths.entries()) {
+    if (!fs5.existsSync(filePath)) {
+      throw new InvalidArgumentError(
+        `Provided file does not exist: '${filePath}'`
+      );
+    }
+    let stat = fs5.statSync(filePath);
+    if (stat.isDirectory()) {
+      const zipPath = await oraPromise(zipService.zipDirectory(filePath), {
+        text: `Creating zip file for '${filePath}'...`,
+        successText: `Created zip file for '${filePath}'`
+      });
+      let zipStat = fs5.statSync(zipPath);
+      localFiles.push(zipPath);
+      temporaryFiles.push(zipPath);
+      reservationFiles.push({
+        name: path4.basename(zipPath),
+        size: zipStat.size,
+        id: `${i}`
+      });
+      continue;
+    } else if (stat.isFile()) {
+      localFiles.push(filePath);
+      reservationFiles.push({
+        name: path4.basename(filePath),
+        size: stat.size,
+        id: `${i}`
+      });
+      continue;
+    } else {
+      throw new InvalidArgumentError(
+        `Unsupported file type found for  '${filePath}'`
+      );
+    }
+  }
+  return { localFiles, temporaryFiles, reservationFiles };
 }
 function prepareFlagRecipients({
   to,
@@ -2140,7 +1555,7 @@ function prepareFlagRecipients({
     ...mapRecipients("bcc", bcc)
   ];
   if (flagRecipients.some((r) => z3.string().email().safeParse(r.email).error)) {
-    throw new InvalidOptionArgumentError5(
+    throw new InvalidOptionArgumentError(
       "Please provide valid email addresses"
     );
   }
@@ -2148,22 +1563,58 @@ function prepareFlagRecipients({
 }
 
 // src/cli/index.ts
-configureColors();
-var program = new Command7();
+var program = new Command6();
 program.name("teambeam").description("TeamBeam CLI").version("1.0.0");
 program.helpCommand(false);
 program.addCommand(buildInitCommand(config));
 program.addCommand(buildUploadCommand(config));
-program.addCommand(buildDropCommand(config));
 program.addCommand(buildDownloadCommand(config));
 program.addCommand(buildCopyCommand(config));
 addDebugCommands(program);
 program.parseAsync().catch((err) => {
-  if (err instanceof Error && err.name === "ExitPromptError") {
-    cancelFrame();
-    process.exit(130);
+  let errorPrefix;
+  let message;
+  let extraDetails = [];
+  if (err instanceof InvalidArgumentError2) {
+    errorPrefix = "Invalid argument";
+    message = err.message;
+  } else if (err instanceof InvalidOptionArgumentError2) {
+    errorPrefix = "Invalid option";
+    message = err.message;
+  } else if (isAxiosError(err)) {
+    errorPrefix = "HTTP error";
+    if (err.response?.data?.error) {
+      errorPrefix = "API error";
+      const {
+        code,
+        message: backendMessage,
+        details
+      } = err.response.data.error;
+      message = `${backendMessage} (code ${code})`;
+      if (Array.isArray(details)) {
+        extraDetails = details;
+      }
+    } else if (err.response) {
+      message = `Received ${err.response.status} response from server.`;
+    } else if (err.request) {
+      message = "No response received from server.";
+    } else {
+      message = err.message;
+    }
+  } else {
+    errorPrefix = "Unexpected error";
+    message = err.message || String(err);
   }
-  printError(err);
+  console.error(
+    colors8.red.bold(`
+${coloredSymbols.cross} ${errorPrefix}:`),
+    message
+  );
+  if (extraDetails.length > 0) {
+    for (const detail of extraDetails) {
+      console.error(colors8.red(`  \u2022 ${detail}`));
+    }
+  }
   process.exit(1);
 });
 //# sourceMappingURL=index.js.map
