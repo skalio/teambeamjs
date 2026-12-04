@@ -28,19 +28,25 @@ export class ReservationUploadV2Service {
   }: {
     handle: ReservationHandle;
     files: UploadFile[];
-    /** Called with the bytes of a file the server has, starting at 0 */
-    onProgress: (file: UploadFile, uploadedBytes: number) => void;
+    onProgress: (progress: number) => void;
   }): Promise<void> {
+    const totalSize = files.reduce((acc, file) => acc + file.size, 0);
+    let completedSize = 0;
     let chunkSize: number = constants.initialChunkSize;
 
+    onProgress(0);
+
     for (const file of files) {
-      onProgress(file, 0);
       chunkSize = await this.uploadFile({
         handle,
         file,
         chunkSize,
-        onBytes: (bytes) => onProgress(file, Math.min(bytes, file.size)),
+        onBytes: (bytes) => {
+          const percent = Math.floor(((completedSize + bytes) / totalSize) * 100);
+          onProgress(Math.min(percent, 100));
+        },
       });
+      completedSize += file.size;
     }
   }
 
