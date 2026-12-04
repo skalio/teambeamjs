@@ -74,9 +74,7 @@ $ teambeamjs upload --to alice@example.com --message "Hello Alice, have a look a
 │
 ◆ Created zip file for './videos/'
 ◆ Created reservation
-◆ File videos.zip   |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-◆ File DSC01472.jpg |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-◆ File DSC01473.jpg |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+◆ Uploading |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 │
 └ Sent to alice@example.com: https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8
 ```
@@ -122,8 +120,7 @@ $ teambeamjs drop report.pdf ./photos/
 │
 ◆ Created zip file for './photos/'
 ◆ Created reservation
-◆ File report.pdf |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
-◆ File photos.zip |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
+◆ Uploading |■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100%
 ℹ Expires on 2026-10-27 (14 days)
 │
 └ Link: https://account.teambeam.de/transfer/get/2kfqnlw7td5199oextpglgte92k57xknlldg1lp8

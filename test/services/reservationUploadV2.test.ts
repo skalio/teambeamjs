@@ -85,12 +85,12 @@ describe("ReservationUploadV2Service.uploadFiles", () => {
 
   it("uploads files sequentially in chunks and reports progress", async () => {
     const files = [await createFile("a", 10), await createFile("b", 2)];
-    const progress: string[] = [];
+    const progress: number[] = [];
 
     await service.uploadFiles({
       handle,
       files,
-      onProgress: (file, bytes) => progress.push(`${file.name}:${bytes}`),
+      onProgress: (p) => progress.push(p),
     });
 
     expect(uploadedRanges()).toEqual([
@@ -99,10 +99,8 @@ describe("ReservationUploadV2Service.uploadFiles", () => {
       "a:8-10/10",
       "b:0-2/2",
     ]);
-    expect(progress[0]).toBe("a:0");
-    expect(progress).toContain("a:10");
-    expect(progress).toContain("b:0");
-    expect(progress.at(-1)).toBe("b:2");
+    expect(progress[0]).toBe(0);
+    expect(progress.at(-1)).toBe(100);
   });
 
   it("resumes from the size reported by the server after a network error", async () => {

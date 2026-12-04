@@ -20,7 +20,6 @@ import {
   info,
   isInteractive,
   type Progress,
-  progressLabels,
   startFrame,
   startProgress,
   status,
@@ -97,27 +96,16 @@ export async function sendTransfer({
       size: reservationFiles[i].size,
     }));
 
-    // one bar per file, like download
-    const labels = progressLabels(files.map(({ name }) => `File ${name}`));
-    let uploading: UploadFile | undefined;
+    const uploadProgress = startProgress({ label: "Uploading", total: 100 });
+    progress = uploadProgress;
     try {
       await new ReservationUploadV2Service(apiSkpV2).uploadFiles({
         handle,
         files,
-        onProgress: (file, uploadedBytes) => {
-          if (file !== uploading) {
-            progress?.stop();
-            uploading = file;
-            progress = startProgress({
-              label: labels[files.indexOf(file)],
-              total: file.size,
-            });
-          }
-          progress?.update(uploadedBytes);
-        },
+        onProgress: (value) => uploadProgress.update(value),
       });
     } finally {
-      progress?.stop();
+      uploadProgress.stop();
       progress = undefined;
     }
 
