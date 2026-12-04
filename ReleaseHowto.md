@@ -1,9 +1,10 @@
 # How to release
 
-Customers install `teambeamjs` straight from this repository
-(`npm install -g skalio/teambeamjs`), so every merge into `master` ships. A
-GitHub Action builds `dist/` on every push to `master` and commits it there.
-Branches never contain `dist/` changes.
+Releases are published to npm as `teambeamjs` when a version tag is pushed.
+Older installations come straight from this repository
+(`npm install -g skalio/teambeamjs`), so every merge into `master` still
+reaches them: a GitHub Action builds `dist/` on every push to `master` and
+commits it there. Branches never contain `dist/` changes.
 
 ## Branches
 
@@ -31,3 +32,18 @@ Branches never contain `dist/` changes.
    `git tag -a vx.y.z -m "version x.y.z"` and `git push origin vx.y.z`.
 1. Create a GitHub release for the tag, with the release history entry as its
    notes: `gh release create vx.y.z --notes-file <file>`.
+
+Pushing the tag starts the "Publish to npm" action. It checks that the tag
+matches the version in `package.json`, runs the checks, builds and publishes
+with provenance. It authenticates through npm trusted publishing, so no npm
+token is stored in the repository.
+
+## One-time npm setup
+
+1. Create the `teambeamjs` package on npmjs.com under the Skalio organization
+   (the first version can be published by hand with `npm publish` from a clean
+   checkout of the release tag).
+1. In the package settings, add a trusted publisher: GitHub Actions,
+   repository `skalio/teambeamjs`, workflow `release.yml`, environment `npm`.
+1. Create the `npm` environment in the GitHub repository settings, optionally
+   with required reviewers so each publish needs a click.
