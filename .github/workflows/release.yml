@@ -6,7 +6,7 @@ on:
       - "v*"
 
 permissions:
-  contents: read
+  contents: write # GitHub release
   id-token: write # npm trusted publishing and provenance
 
 jobs:
@@ -31,9 +31,44 @@ jobs:
             exit 1
           fi
 
+      # Betas have no section of their own and get GitHub's generated notes
+      - name: Take the release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## ${version} " '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ] && [[ "${version}" != *-* ]]; then
+            echo "CHANGELOG.md has no section for ${version}"
+            exit 1
+          fi
+
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
 
-      # prepack builds dist/
-      - run: npm publish
+      # prepack builds dist/. Betas go to "next", so plain installs keep the release.
+      - name: Publish
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            npm publish --tag next
+          else
+            npm publish
+          fi
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -s release-notes.md ]; then
+            notes=(--notes-file release-notes.md)
+          else
+            notes=(--generate-notes)
+          fi
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            notes+=(--prerelease)
+          fi
+          gh release create "${GITHUB_REF_NAME}" --verify-tag \
+            --title "${GITHUB_REF_NAME}" "${notes[@]}"

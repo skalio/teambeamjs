@@ -15,8 +15,9 @@ commits it there. Branches never contain `dist/` changes.
 
 ## Preparing a release
 
-1. Update `README.md`: the documentation and the release history at the bottom
-   (version, date, a short summary, breaking changes).
+1. Update `README.md` (the documentation) and `CHANGELOG.md`: a section
+   `## x.y.z - YYYY-MM-DD` with a short summary, the changes and breaking
+   changes. Its text becomes the GitHub release notes.
 1. Set the version in `package.json` and `package-lock.json`:
    `npm version x.y.z --no-git-tag-version`. The CLI reads `--version` from
    there at build time.
@@ -30,13 +31,25 @@ commits it there. Branches never contain `dist/` changes.
    `master`.
 1. Tag that commit and push the tag:
    `git tag -a vx.y.z -m "version x.y.z"` and `git push origin vx.y.z`.
-1. Create a GitHub release for the tag, with the release history entry as its
-   notes: `gh release create vx.y.z --notes-file <file>`.
 
 Pushing the tag starts the "Publish to npm" action. It checks that the tag
-matches the version in `package.json`, runs the checks, builds and publishes
-with provenance. It authenticates through npm trusted publishing, so no npm
-token is stored in the repository.
+matches the version in `package.json` and that `CHANGELOG.md` has a section
+for it, runs the checks, builds and publishes with provenance. Then it creates
+the GitHub release with that section as its notes. It authenticates through
+npm trusted publishing, so no npm token is stored in the repository.
+
+## Betas
+
+A version with a suffix, like `x.y.z-beta.1`, is a beta. Set it with
+`npm version x.y.z-beta.1 --no-git-tag-version`, tag it from any branch and
+push the tag. The action publishes it under the `next` tag, so
+`npm install -g teambeamjs` keeps installing the last release and testers
+install the beta with `npm install -g teambeamjs@next`. It needs no
+`CHANGELOG.md` section, its GitHub release is marked as a pre-release with
+generated notes.
+
+A broken version, beta or release, is marked with `npm deprecate`. npm allows
+unpublishing only within 72 hours.
 
 ## One-time npm setup
 
