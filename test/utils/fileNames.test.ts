@@ -33,9 +33,11 @@ describe("uniqueSafeFileNames", () => {
   });
 
   it("replaces characters the file system rejects", () => {
-    expect(names(['a:b*c?"d<e>f|g.txt', "tab\there.txt", "name. . "])).toEqual(
-      ["a_b_c__d_e_f_g.txt", "tab_here.txt", "name"]
-    );
+    expect(names(['a:b*c?"d<e>f|g.txt', "tab\there.txt", "name. . "])).toEqual([
+      "a_b_c__d_e_f_g.txt",
+      "tab_here.txt",
+      "name",
+    ]);
   });
 
   it("keeps every file of the same name", () => {

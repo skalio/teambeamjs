@@ -20,9 +20,8 @@ export function createSkalioIdApi(
   config: ConfigService,
   overrideHost?: string
 ): SkalioIdApi {
-  return new SkalioIdApi(
-    overrideHost ?? config.get("host")!,
-    () => config.get("idToken")!
+  return new SkalioIdApi(overrideHost ?? config.get("host")!, () =>
+    config.get("idToken")!
   );
 }
 

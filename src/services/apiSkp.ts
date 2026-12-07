@@ -13,7 +13,10 @@ import {
   TransferLocation,
   UploadInfo,
 } from "../entities/skp.js";
-import { AuthType, type AuthAwareAxiosInstance } from "./auth/authAwareAxios.js";
+import {
+  AuthType,
+  type AuthAwareAxiosInstance,
+} from "./auth/authAwareAxios.js";
 import { AuthManager } from "./auth/authManager.js";
 import { createAuthRetryInterceptor } from "./auth/authRetryInterceptor.js";
 import { createAuthTokenInjectorInterceptor } from "./auth/authTokenInjector.js";
@@ -24,9 +27,8 @@ export function createSkpApi(
   config: ConfigService,
   overrideHost?: string
 ): SkpApi {
-  return new SkpApi(
-    overrideHost ?? config.get("host")!,
-    () => config.get("idToken")!
+  return new SkpApi(overrideHost ?? config.get("host")!, () =>
+    config.get("idToken")!
   );
 }
 
