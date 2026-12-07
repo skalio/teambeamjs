@@ -9,6 +9,7 @@ import { config } from "../services/config.js";
 import { coloredSymbols } from "../utils/symbols.js";
 import { buildCopyCommand } from "./commands/copy.js";
 import { addDebugCommands } from "./commands/debug.js";
+import { buildDropCommand } from "./commands/drop.js";
 import { buildDownloadCommand } from "./commands/download.js";
 import { buildInitCommand } from "./commands/init.js";
 import { buildUploadCommand } from "./commands/upload.js";
@@ -22,6 +23,7 @@ program.helpCommand(false);
 
 program.addCommand(buildInitCommand(config));
 program.addCommand(buildUploadCommand(config));
+program.addCommand(buildDropCommand(config));
 program.addCommand(buildDownloadCommand(config));
 program.addCommand(buildCopyCommand(config));
 

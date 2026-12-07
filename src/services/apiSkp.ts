@@ -184,7 +184,7 @@ class SkpApi {
   }
 }
 
-class SkpTokenClient implements TokenClient {
+export class SkpTokenClient implements TokenClient {
   constructor(private readonly baseUrl: string) {}
 
   async fetchAccessToken(idToken: string): Promise<string> {
