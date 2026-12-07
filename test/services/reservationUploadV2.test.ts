@@ -115,6 +115,34 @@ describe("ReservationUploadV2Service.uploadFiles", () => {
     expect(uploadedRanges()).toEqual(["a:0-4/10", "a:4-8/10", "a:6-10/10"]);
   });
 
+  it("retries the resume lookup while the network is still down", async () => {
+    const file = await createFile("a", 10);
+    api.uploadFileChunk
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(httpError());
+    api.fetchUploadedFileSize
+      .mockRejectedValueOnce(httpError())
+      .mockResolvedValueOnce(6);
+
+    await service.uploadFiles({ handle, files: [file], onProgress: () => {} });
+
+    expect(api.fetchUploadedFileSize).toHaveBeenCalledTimes(2);
+    expect(uploadedRanges()).toEqual(["a:0-4/10", "a:4-8/10", "a:6-10/10"]);
+  });
+
+  it("counts failed resume lookups as retries", async () => {
+    const file = await createFile("a", 4);
+    const error = httpError();
+    api.uploadFileChunk.mockRejectedValueOnce(httpError(503));
+    api.fetchUploadedFileSize.mockRejectedValue(error);
+
+    await expect(
+      service.uploadFiles({ handle, files: [file], onProgress: () => {} })
+    ).rejects.toBe(error);
+    expect(api.uploadFileChunk).toHaveBeenCalledTimes(1);
+    expect(api.fetchUploadedFileSize).toHaveBeenCalledTimes(2);
+  });
+
   it("restarts the file if the server has no data for it", async () => {
     const file = await createFile("a", 4);
     api.uploadFileChunk.mockRejectedValueOnce(httpError(503));
