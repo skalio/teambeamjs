@@ -18,11 +18,13 @@ vi.mock("inquirer", async () => {
 });
 
 const interactive = vi.hoisted(() => ({ value: true }));
-vi.mock('../../src/utils/ui.js', () => ({
+vi.mock("../../src/utils/ui.js", () => ({
   isInteractive: () => interactive.value,
 }));
 
-const mockedPrompt = (inquirer.default.prompt as unknown as ReturnType<typeof vi.fn>);
+const mockedPrompt = inquirer.default.prompt as unknown as ReturnType<
+  typeof vi.fn
+>;
 
 beforeEach(() => {
   mockedPrompt.mockReset();
@@ -143,30 +145,42 @@ describe("getOrPromptTtl", () => {
     expect(result).toBe(2);
   });
 });
-describe('without a terminal', () => {
+describe("without a terminal", () => {
   beforeEach(() => {
     interactive.value = false;
   });
 
-  it('names the missing flag instead of prompting', async () => {
+  it("names the missing flag instead of prompting", async () => {
     await expect(
-      getOrPromptInput({ key: 'subject', message: 'Subject:' })
-    ).rejects.toThrow('Missing --subject');
+      getOrPromptInput({ key: "subject", message: "Subject:" })
+    ).rejects.toThrow("Missing --subject");
     await expect(
-      getOrPromptSecret({ key: 'password', message: 'Password:' })
-    ).rejects.toThrow('Missing --password');
+      getOrPromptSecret({ key: "password", message: "Password:" })
+    ).rejects.toThrow("Missing --password");
     expect(mockedPrompt).not.toHaveBeenCalled();
   });
 
-  it('uses defaults where there are some', async () => {
+  it("uses defaults where there are some", async () => {
     await expect(
-      getOrPromptInput({ key: 'host', message: 'Host:', defaultValue: 'https://a' })
-    ).resolves.toBe('https://a');
+      getOrPromptInput({
+        key: "host",
+        message: "Host:",
+        defaultValue: "https://a",
+      })
+    ).resolves.toBe("https://a");
     await expect(
-      getOrPromptSecret({ key: 'password', message: 'Password:', defaultValue: 'stored' })
-    ).resolves.toBe('stored');
-    await expect(getOrPromptEditor({ key: 'message', message: 'Message:' })).resolves.toBe('');
-    await expect(getOrPromptTtl({ defaultValue: 14, values: [7, 14] })).resolves.toBe(14);
+      getOrPromptSecret({
+        key: "password",
+        message: "Password:",
+        defaultValue: "stored",
+      })
+    ).resolves.toBe("stored");
+    await expect(
+      getOrPromptEditor({ key: "message", message: "Message:" })
+    ).resolves.toBe("");
+    await expect(
+      getOrPromptTtl({ defaultValue: 14, values: [7, 14] })
+    ).resolves.toBe(14);
     expect(mockedPrompt).not.toHaveBeenCalled();
   });
 });
