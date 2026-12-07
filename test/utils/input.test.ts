@@ -7,7 +7,7 @@ import {
   getOrPromptTtl,
 } from "../../src/utils/input.js";
 
-vi.mock('inquirer', async () => {
+vi.mock("inquirer", async () => {
   const prompt = vi.fn();
   return {
     default: {

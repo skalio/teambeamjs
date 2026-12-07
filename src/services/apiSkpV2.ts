@@ -8,7 +8,10 @@ import {
   ReservationUpdate,
 } from "../entities/skpV2.js";
 import { SkpTokenClient } from "./apiSkp.js";
-import { AuthType, type AuthAwareAxiosInstance } from "./auth/authAwareAxios.js";
+import {
+  AuthType,
+  type AuthAwareAxiosInstance,
+} from "./auth/authAwareAxios.js";
 import { AuthManager } from "./auth/authManager.js";
 import { createAuthRetryInterceptor } from "./auth/authRetryInterceptor.js";
 import { createAuthTokenInjectorInterceptor } from "./auth/authTokenInjector.js";
@@ -18,9 +21,8 @@ export function createSkpApiV2(
   config: ConfigService,
   overrideHost?: string
 ): SkpApiV2 {
-  return new SkpApiV2(
-    overrideHost ?? config.get("host")!,
-    () => config.get("idToken")!
+  return new SkpApiV2(overrideHost ?? config.get("host")!, () =>
+    config.get("idToken")!
   );
 }
 
