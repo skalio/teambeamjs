@@ -68,12 +68,19 @@ export class ReservationUploadV2Service {
   }): Promise<number> {
     let startByte = 0;
     let retryCount = 0;
+    let resume = false;
 
     while (startByte < file.size) {
       const endByte = Math.min(startByte + chunkSize, file.size);
       const chunkStartTime = Date.now();
 
       try {
+        // the server may hold part of the failed chunk, ask where to go on
+        if (resume) {
+          startByte = await this.fetchResumeOffset(handle, file);
+          resume = false;
+          continue;
+        }
         await this.skpApi.uploadFileChunk({
           handle,
           clientId: file.clientId,
@@ -91,7 +98,7 @@ export class ReservationUploadV2Service {
         await delay(
           Math.min(2 ** retryCount, constants.maxDelayBetweenRetriesSec)
         );
-        startByte = await this.fetchResumeOffset(handle, file);
+        resume = true;
         continue;
       }
 
