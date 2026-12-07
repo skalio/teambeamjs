@@ -1,5 +1,6 @@
 import { Command } from "@commander-js/extra-typings";
 import axios from "axios";
+import os from "os";
 import { config } from "../services/config.js";
 import { printError } from "../utils/errors.js";
 import { cancelFrame, configureColors } from "../utils/ui.js";
@@ -14,7 +15,8 @@ import { buildUploadCommand } from "./commands/upload.js";
 const version = typeof __VERSION__ === "undefined" ? "dev" : __VERSION__;
 
 // lets the server logs tell teambeamjs requests apart
-axios.defaults.headers.common["User-Agent"] = `teambeamjs/${version}`;
+axios.defaults.headers.common["User-Agent"] =
+  `teambeamjs/${version} (${os.platform()} ${os.release()}; ${os.arch()}) node/${process.versions.node}`;
 
 configureColors();
 
