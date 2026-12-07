@@ -1,5 +1,5 @@
-import { defineConfig } from 'tsup';
-import packageJson from './package.json' with { type: 'json' };
+import { defineConfig } from "tsup";
+import packageJson from "./package.json" with { type: "json" };
 
 export default defineConfig({
   entry: ["src/cli/index.ts"],
