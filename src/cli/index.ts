@@ -1,4 +1,5 @@
 import { Command } from "@commander-js/extra-typings";
+import axios from "axios";
 import { config } from "../services/config.js";
 import { printError } from "../utils/errors.js";
 import { cancelFrame, configureColors } from "../utils/ui.js";
@@ -9,15 +10,17 @@ import { buildDownloadCommand } from "./commands/download.js";
 import { buildInitCommand } from "./commands/init.js";
 import { buildUploadCommand } from "./commands/upload.js";
 
+// Unset when running from source
+const version = typeof __VERSION__ === "undefined" ? "dev" : __VERSION__;
+
+// lets the server logs tell teambeamjs requests apart
+axios.defaults.headers.common["User-Agent"] = `teambeamjs/${version}`;
+
 configureColors();
 
 const program = new Command();
 
-program
-  .name("teambeamjs")
-  .description("TeamBeam CLI")
-  // Unset when running from source
-  .version(typeof __VERSION__ === "undefined" ? "dev" : __VERSION__);
+program.name("teambeamjs").description("TeamBeam CLI").version(version);
 
 program.helpCommand(false);
 
