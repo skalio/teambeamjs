@@ -4,7 +4,7 @@ import inquirer from "inquirer";
 import { z } from "zod";
 import { RecipientType, TransferReceiver } from "../entities/skp.js";
 import { mapRecipients } from "./entities.js";
-import { createSpinner, isInteractive } from "./ui.js";
+import { createSpinner, isInteractive, status } from "./ui.js";
 
 // stdout is reserved for command results, e.g. a transfer link
 const prompt = inquirer.createPromptModule({ output: process.stderr });
@@ -197,8 +197,7 @@ export async function promptRecipients(): Promise<TransferReceiver[]> {
       const emails = await promptRecipientsOfType(type);
       recipients.push(...mapRecipients(type, emails));
     }
-    if (recipients.length == 0)
-      console.error("Please provide at least one recipient");
+    if (recipients.length == 0) status("Please provide at least one recipient");
   }
   return recipients;
 }
@@ -243,10 +242,8 @@ async function promptRecipientsOfType(type: RecipientType): Promise<string[]> {
       },
     ]);
     if (!addMore) {
-      console.error(
-        `Added ${recipients.length} '${type}' recipients:`,
-        recipients.reduce((prev, curr) => prev + ", " + curr),
-        ""
+      status(
+        `Added ${recipients.length} '${type}' recipients: ${recipients.join(", ")}`
       );
       return recipients;
     }
