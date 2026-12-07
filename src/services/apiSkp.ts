@@ -1,7 +1,10 @@
 import axios from "axios";
 import { constants } from "../core/constants.js";
 import { AccessTokenResponse } from "../entities/skp.js";
-import { AuthType, type AuthAwareAxiosInstance } from "./auth/authAwareAxios.js";
+import {
+  AuthType,
+  type AuthAwareAxiosInstance,
+} from "./auth/authAwareAxios.js";
 import { AuthManager } from "./auth/authManager.js";
 import { createAuthRetryInterceptor } from "./auth/authRetryInterceptor.js";
 import { createAuthTokenInjectorInterceptor } from "./auth/authTokenInjector.js";
