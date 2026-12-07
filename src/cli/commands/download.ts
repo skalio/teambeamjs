@@ -161,5 +161,6 @@ async function fetchTransfersToDownload(
     }
   }
 
-  return transfers;
+  // a transfer to yourself is in both lists
+  return [...new Map(transfers.map((t) => [t.uid, t])).values()];
 }
