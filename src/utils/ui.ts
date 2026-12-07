@@ -6,12 +6,26 @@ import { onExit } from "signal-exit";
 import { coloredSymbols, symbols } from "./symbols.js";
 
 /**
- * Output rules shared by all commands: a command's result goes to stdout,
- * everything else (status lines, progress, prompts, errors) goes to stderr,
- * so the result can be piped or captured on its own.
+ * Output rules shared by all commands (`drop` with sendTransfer shows them all):
  *
- * A frame groups the steps of one unit of work between a ┌ title and a
- * └ closing line. Inside a frame, finished steps show ◆, outside ✔.
+ * - The result goes to stdout, everything else (status, progress, prompts,
+ *   errors) to stderr, so scripts can capture the result on its own. Print
+ *   only through these helpers, lint flags console calls elsewhere.
+ * - Check the arguments, then ask for missing values, then open the frame,
+ *   so wrong input fails before any work starts.
+ * - Every prompt has a flag. Without a terminal nothing is asked: a missing
+ *   value fails with the flag to pass (the getOrPrompt helpers do this).
+ * - A frame groups the steps of one unit of work between a ┌ title and a
+ *   └ closing line. ◇ marks a running step, ◆ a finished one, ✔ a finished
+ *   step outside a frame.
+ * - The result ends the frame via endFrameWithResult: in the closing line in
+ *   a terminal, as plain lines when stdout is piped.
+ * - Errors close the frame with "Failed" (printError), Ctrl+C with
+ *   "Cancelled".
+ * - Progress bars of one group get their labels from progressLabels so the
+ *   bars line up.
+ * - Without a terminal there are no colors, spinners or bars, only one line
+ *   per step.
  */
 
 /** Whether a person can be asked for missing values. */
