@@ -2,10 +2,10 @@ import { defineConfig } from 'tsup';
 import packageJson from './package.json' with { type: 'json' };
 
 export default defineConfig({
-  entry: ['src/cli/index.ts'],
-  outDir: 'dist',
-  format: ['esm'],
-  target: 'node22',
+  entry: ["src/cli/index.ts"],
+  outDir: "dist",
+  format: ["esm"],
+  target: "node22",
   clean: true,
   dts: true,
   sourcemap: true,
@@ -13,6 +13,6 @@ export default defineConfig({
     __VERSION__: JSON.stringify(packageJson.version),
   },
   banner: {
-    js: '#!/usr/bin/env node',
+    js: "#!/usr/bin/env node",
   },
 });

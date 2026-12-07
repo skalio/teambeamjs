@@ -42,7 +42,9 @@ export class ReservationUploadV2Service {
         file,
         chunkSize,
         onBytes: (bytes) => {
-          const percent = Math.floor(((completedSize + bytes) / totalSize) * 100);
+          const percent = Math.floor(
+            ((completedSize + bytes) / totalSize) * 100
+          );
           onProgress(Math.min(percent, 100));
         },
       });

@@ -46,7 +46,12 @@ export interface Reservation {
  */
 export type ReservationUpdate = Omit<
   Reservation,
-  "uid" | "type" | "objects" | "maxFiles" | "maxFileSizeMb" | "volumeLimitExceeded"
+  | "uid"
+  | "type"
+  | "objects"
+  | "maxFiles"
+  | "maxFileSizeMb"
+  | "volumeLimitExceeded"
 > & { password?: string };
 
 /**
