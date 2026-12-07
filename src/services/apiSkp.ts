@@ -12,9 +12,8 @@ export function createSkpApi(
   config: ConfigService,
   overrideHost?: string
 ): SkpApi {
-  return new SkpApi(
-    overrideHost ?? config.get("host")!,
-    () => config.get("idToken")!
+  return new SkpApi(overrideHost ?? config.get("host")!, () =>
+    config.get("idToken")!
   );
 }
 
