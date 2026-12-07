@@ -9,6 +9,7 @@ import { createSkalioIdApi } from "../../services/apiSkalioId.js";
 import { createSkpApi } from "../../services/apiSkp.js";
 import { ConfigService } from "../../services/config.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
+import { uniqueSafeFileNames } from "../../utils/fileNames.js";
 import { streamPromise } from "../../utils/stream.js";
 import { coloredSymbols, symbols } from "../../utils/symbols.js";
 
@@ -53,7 +54,7 @@ export function buildDownloadCommand(config: ConfigService): Command {
 
         console.log(`${symbols.triangleRightOutlined} Fetching transfers...`);
 
-        var transfers = await apiSkp.fetchTransfers({ location: location });
+        let transfers = await apiSkp.fetchTransfers({ location: location });
 
         if (!options.includeOld) {
           transfers = transfers.filter((t) => t.isUnread);
@@ -86,8 +87,15 @@ export function buildDownloadCommand(config: ConfigService): Command {
               transfer.recipientId
             );
             fs.mkdirSync(recipientFolder, { recursive: true });
-            for (const file of transfer.files) {
-              const fileName = options.useFilename ? file.name : file.objectId;
+            const fileNames = options.useFilename
+              ? uniqueSafeFileNames(
+                  transfer.files.map((file) => file.name),
+                  transfer.files.map((file) => file.objectId),
+                  ["transfer.json"]
+                )
+              : transfer.files.map((file) => file.objectId);
+            for (const [index, file] of transfer.files.entries()) {
+              const fileName = fileNames[index];
               const filePath = path.join(recipientFolder, fileName);
 
               const bar = multibar.create(file.size, 0, {

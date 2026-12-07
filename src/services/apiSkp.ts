@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { AxiosProgressEvent } from "axios";
 import FormData from "form-data";
 import { Readable } from "stream";
 import { constants } from "../core/constants.js";
@@ -13,7 +13,10 @@ import {
   TransferLocation,
   UploadInfo,
 } from "../entities/skp.js";
-import { AuthType, type AuthAwareAxiosInstance } from "./auth/authAwareAxios.js";
+import {
+  AuthType,
+  type AuthAwareAxiosInstance,
+} from "./auth/authAwareAxios.js";
 import { AuthManager } from "./auth/authManager.js";
 import { createAuthRetryInterceptor } from "./auth/authRetryInterceptor.js";
 import { createAuthTokenInjectorInterceptor } from "./auth/authTokenInjector.js";
@@ -24,9 +27,8 @@ export function createSkpApi(
   config: ConfigService,
   overrideHost?: string
 ): SkpApi {
-  return new SkpApi(
-    overrideHost ?? config.get("host")!,
-    () => config.get("idToken")!
+  return new SkpApi(overrideHost ?? config.get("host")!, () =>
+    config.get("idToken")!
   );
 }
 
@@ -91,7 +93,7 @@ class SkpApi {
     endByte?: number;
     formData?: FormData;
     totalBytes?: number;
-    onUploadProgress?: (progressEvent: any) => void;
+    onUploadProgress?: (progressEvent: AxiosProgressEvent) => void;
   }): Promise<UploadInfo> {
     let contentRange;
     if (
@@ -171,7 +173,7 @@ class SkpApi {
     onUploadProgress,
   }: {
     file: TransferFile;
-    onUploadProgress?: (progressEvent: any) => void;
+    onUploadProgress?: (progressEvent: AxiosProgressEvent) => void;
   }): Promise<Readable> {
     const response = await this.axios.get<Readable>(file.url, {
       responseType: "stream",

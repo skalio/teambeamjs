@@ -10,7 +10,7 @@ import {
 /**
  * Decodes a JWT (header.payload.signature) and returns the payload as an object.
  */
-export function jwtDecode(token: string): Object {
+export function jwtDecode(token: string): object {
   const parts = token.split(".");
   if (parts.length !== 3) {
     throw new Error("Invalid JWT format");
@@ -21,10 +21,10 @@ export function jwtDecode(token: string): Object {
 
   // Decode from base64
   const jsonStr = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
-  return JSON.parse(jsonStr) as Object;
+  return JSON.parse(jsonStr) as object;
 }
 
-export function determineToken(decodedJwt: Object): Token | undefined {
+export function determineToken(decodedJwt: object): Token | undefined {
   if ("scope" in decodedJwt !== true) return;
   const token = decodedJwt as Token;
   switch (token.scope) {
@@ -47,8 +47,11 @@ export function determineToken(decodedJwt: Object): Token | undefined {
           return;
       }
     }
-    default:
+    default: {
       const exhaustiveCheck: never = token.scope;
-      throw new Error(`Unhandled case over token scope switch: ${exhaustiveCheck}`);
+      throw new Error(
+        `Unhandled case over token scope switch: ${exhaustiveCheck}`
+      );
+    }
   }
 }
