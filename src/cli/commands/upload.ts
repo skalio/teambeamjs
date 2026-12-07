@@ -40,7 +40,7 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
     .argument("<files...>", "Files of the transfer")
     .action(async (args, options) => {
       config.assertFullyConfigured();
-      
+
       const apiSkp = createSkpApi(config);
       const zipService = new ZipService();
       const uploadService = new TransferUploadService(apiSkp);

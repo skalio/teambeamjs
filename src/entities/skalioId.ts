@@ -82,12 +82,7 @@ export interface Token {
 }
 
 export type TokenScope =
-  | "idtoken"
-  | "uidtoken"
-  | "preflight"
-  | "mfa"
-  | "access"
-  | "park";
+  "idtoken" | "uidtoken" | "preflight" | "mfa" | "access" | "park";
 
 export type TokenAudience =
   | "http://skalio.com/id"

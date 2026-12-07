@@ -1,5 +1,3 @@
-
-
 export function logTime() {
   const now = new Date();
   const time = now.toLocaleTimeString("en-GB", {

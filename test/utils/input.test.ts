@@ -1,11 +1,11 @@
-import * as inquirer from 'inquirer';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as inquirer from "inquirer";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getOrPromptEditor,
   getOrPromptInput,
   getOrPromptSecret,
-  getOrPromptTtl
-} from '../../src/utils/input.js';
+  getOrPromptTtl,
+} from "../../src/utils/input.js";
 
 vi.mock('inquirer', async () => {
   const prompt = vi.fn();
@@ -17,99 +17,101 @@ vi.mock('inquirer', async () => {
   };
 });
 
-const mockedPrompt = (inquirer.default.prompt as unknown as ReturnType<typeof vi.fn>);
+const mockedPrompt = inquirer.default.prompt as unknown as ReturnType<
+  typeof vi.fn
+>;
 
 beforeEach(() => {
   mockedPrompt.mockReset();
 });
 
-describe('getOrPromptInput', () => {
-  it('returns flagValue when valid', async () => {
+describe("getOrPromptInput", () => {
+  it("returns flagValue when valid", async () => {
     const result = await getOrPromptInput({
-      key: 'foo',
-      message: 'Enter foo',
-      flagValue: 'bar',
+      key: "foo",
+      message: "Enter foo",
+      flagValue: "bar",
     });
-    expect(result).toBe('bar');
+    expect(result).toBe("bar");
   });
 
-  it('throws when validation fails for flagValue', async () => {
+  it("throws when validation fails for flagValue", async () => {
     await expect(
       getOrPromptInput({
-        key: 'foo',
-        message: 'Enter foo',
-        flagValue: 'invalid',
-        validate: (v) => (v === 'ok' ? true : 'bad input'),
+        key: "foo",
+        message: "Enter foo",
+        flagValue: "invalid",
+        validate: (v) => (v === "ok" ? true : "bad input"),
       })
     ).rejects.toThrow(Error);
   });
 
-  it('prompts when flagValue is not given', async () => {
-    mockedPrompt.mockResolvedValueOnce({ value: 'user-input' });
+  it("prompts when flagValue is not given", async () => {
+    mockedPrompt.mockResolvedValueOnce({ value: "user-input" });
     const result = await getOrPromptInput({
-      key: 'foo',
-      message: 'Enter foo',
+      key: "foo",
+      message: "Enter foo",
     });
-    expect(result).toBe('user-input');
+    expect(result).toBe("user-input");
   });
 });
 
-describe('getOrPromptSecret', () => {
-  it('returns flagValue when provided', async () => {
+describe("getOrPromptSecret", () => {
+  it("returns flagValue when provided", async () => {
     const result = await getOrPromptSecret({
-      key: 'secret',
-      message: 'Enter secret',
-      flagValue: 'the-earth-is-flat',
+      key: "secret",
+      message: "Enter secret",
+      flagValue: "the-earth-is-flat",
     });
-    expect(result).toBe('the-earth-is-flat');
+    expect(result).toBe("the-earth-is-flat");
   });
 
-  it('returns default if user does not overwrite', async () => {
+  it("returns default if user does not overwrite", async () => {
     mockedPrompt.mockResolvedValueOnce({ overwrite: false });
     const result = await getOrPromptSecret({
-      key: 'secret',
-      message: 'Enter secret',
-      defaultValue: 'thecake-is-a-lie',
+      key: "secret",
+      message: "Enter secret",
+      defaultValue: "thecake-is-a-lie",
     });
-    expect(result).toBe('thecake-is-a-lie');
+    expect(result).toBe("thecake-is-a-lie");
   });
 
-  it('prompts for secret if user overwrites', async () => {
+  it("prompts for secret if user overwrites", async () => {
     mockedPrompt
       .mockResolvedValueOnce({ overwrite: true })
-      .mockResolvedValueOnce({ value: 'george-bush-did-9/11' });
+      .mockResolvedValueOnce({ value: "george-bush-did-9/11" });
 
     const result = await getOrPromptSecret({
-      key: 'secret',
-      message: 'Enter secret',
-      defaultValue: 'old-secret',
+      key: "secret",
+      message: "Enter secret",
+      defaultValue: "old-secret",
     });
-    expect(result).toBe('george-bush-did-9/11');
+    expect(result).toBe("george-bush-did-9/11");
   });
 });
 
-describe('getOrPromptEditor', () => {
-  it('returns flagValue when provided', async () => {
+describe("getOrPromptEditor", () => {
+  it("returns flagValue when provided", async () => {
     const result = await getOrPromptEditor({
-      key: 'editor',
-      message: 'Enter',
-      flagValue: 'edited',
+      key: "editor",
+      message: "Enter",
+      flagValue: "edited",
     });
-    expect(result).toBe('edited');
+    expect(result).toBe("edited");
   });
 
-  it('prompts editor when no flagValue', async () => {
-    mockedPrompt.mockResolvedValueOnce({ value: 'written in editor' });
+  it("prompts editor when no flagValue", async () => {
+    mockedPrompt.mockResolvedValueOnce({ value: "written in editor" });
     const result = await getOrPromptEditor({
-      key: 'editor',
-      message: 'Enter',
+      key: "editor",
+      message: "Enter",
     });
-    expect(result).toBe('written in editor');
+    expect(result).toBe("written in editor");
   });
 });
 
-describe('getOrPromptTtl', () => {
-  it('returns flagValue if valid', async () => {
+describe("getOrPromptTtl", () => {
+  it("returns flagValue if valid", async () => {
     const result = await getOrPromptTtl({
       flagValue: 3,
       defaultValue: 2,
@@ -118,7 +120,7 @@ describe('getOrPromptTtl', () => {
     expect(result).toBe(3);
   });
 
-  it('throws error if flagValue is invalid', async () => {
+  it("throws error if flagValue is invalid", async () => {
     await expect(
       getOrPromptTtl({
         flagValue: 99,
@@ -128,7 +130,7 @@ describe('getOrPromptTtl', () => {
     ).rejects.toThrow(Error);
   });
 
-  it('prompts when no flagValue', async () => {
+  it("prompts when no flagValue", async () => {
     mockedPrompt.mockResolvedValueOnce({ ttl: 2 });
     const result = await getOrPromptTtl({
       defaultValue: 1,

@@ -49,7 +49,9 @@ export function determineToken(decodedJwt: object): Token | undefined {
     }
     default: {
       const exhaustiveCheck: never = token.scope;
-      throw new Error(`Unhandled case over token scope switch: ${exhaustiveCheck}`);
+      throw new Error(
+        `Unhandled case over token scope switch: ${exhaustiveCheck}`
+      );
     }
   }
 }

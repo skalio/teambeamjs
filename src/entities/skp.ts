@@ -165,10 +165,7 @@ export interface TransferReceiver extends TransferSender {
 export type MalwareStatus = "unknown" | "ok" | "infected" | "error";
 
 export type ProcessingStatus =
-  | "malwareScan"
-  | "hashCalculation"
-  | "notification"
-  | "completed";
+  "malwareScan" | "hashCalculation" | "notification" | "completed";
 
 export interface AnonymousSender {
   email?: string;
@@ -192,7 +189,4 @@ export interface TransferFileMalwareDetails {
 }
 
 export type TransferLocation =
-  | "sentandreceived"
-  | "sent"
-  | "received"
-  | "drive";
+  "sentandreceived" | "sent" | "received" | "drive";
