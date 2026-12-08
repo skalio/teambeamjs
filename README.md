@@ -7,7 +7,7 @@ CLI for the TeamBeam service
 Install the commandline tool via
 
 ```console
-npm install -g skalio/teambeamjs
+npm install -g teambeamjs
 ```
 
 A global installation is recommended. Depending on your environment, you may need to execute this with superuser privileges. `teambeamjs` requires Node.js 22 or later.
@@ -244,49 +244,20 @@ are turned off. Colors can also be turned off with `NO_COLOR=1`.
 
 ### Updates
 
-Install it again to update `teambeamjs` to the latest release:
+Use the node package manager to keep `teambeamjs` up to date:
 
 ```console
-npm install -g skalio/teambeamjs
+npm update -g teambeamjs
 ```
+
+If you installed `teambeamjs` from GitHub before (`npm install -g skalio/teambeamjs`), install it once from npm with
+`npm install -g teambeamjs`. It replaces the GitHub installation, and `npm update` works from then on.
 
 ## Release History
 
-- v2.0.0 (unreleased) Moves to the skp-server API v2, adds drop transfers and makes `teambeamjs` fit for scripts.
-  - new `drop` command: upload files and get a download link to share yourself
-  - uploads run in resumable chunks and are cancelled cleanly on errors or <kbd>Ctrl</kbd> + <kbd>C</kbd>
-  - logs in again with the stored credentials when the login has expired, and watch loops carry on after a failed run
-  - every command shows its steps in a frame; in a terminal the result is shown in the frame's closing line
-  - the result goes to stdout, everything else to stderr; without a terminal, missing values stop the command instead of waiting for input
-  - `--use-filename` creates safe and unique file names
-  - the config file is readable only by its owner
-  - `init` suggests https://account.teambeam.de as the host
-  - Breaking changes:
-    - requires Node.js 22 or later
-    - `download` prints the folder of each downloaded transfer on stdout
-    - `upload` prints every recipient's address and link on stdout, separated by a tab
-    - `download` no longer downloads your own drop transfers unless `--include-sent` is set
-    - `transfer.json` holds the transfer in its API v2 form
-- v1.0.1 2025-11-04 Fixed downloading of password-protected transfers.
-- v1.0.0 2025-05-26 Reimplemented the entire tool from scratch using modern TypeScript to support the next generation of the TeamBeam platform.
-  - Breaking changes:
-    - removed support for the legacy TeamBeam platform
-    - replaced copy command flag `-d`/`--drive` with `-f`/`--folder`
-    - removed `--config` option to all commands
-    - changed config file location and schema
-- v0.3.1 2022-07-05 Files are now uploaded sequentially - one upload waiting before the next starts in order to prevent RateLimitExceptions. Lifting versions of dependencies.
-- v0.3.0 2022-03-02 Adding new feature to copy received transfers to a drive folder. Interval actions now re-login on lost user sesion. Lifting versions of dependencies.
-- v0.2.4 2019-06-20 Fixing issue with zipping folders prior to uploading. Lifting versions of dependencies.
-- v0.2.3 2018-12-21 Fixing issue where uploads without content-length were rejected.
-- v0.2.2 2018-07-24 Fixing issue where files without name extension could not be uploaded. Fixed download of already downloaded transfers.
-- v0.2.1 2017-10-26 Fixing issue with number as transfer passphrase. Better temp folder support
-- v0.2.0 2017-10-26 Fixing special characters issue. Proxy Support. Support for uploading directories. Quiet output flag. Support for IDN domains in E-Mail addresses.
-- v0.1.3 2016-03-23 Fixing download; adding progress information when `--verbose`
-- v0.1.2 2016-03-08 Adds support for download-intervals
-- v0.1.1 2016-02-23 Adds support for transfer passwords
-- v0.1.0 2016-01-26 Initial Release
+The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 
-`teambeamjs` releases are available on [github](https://github.com/skalio/teambeamjs).
+`teambeamjs` releases are available on [npm](https://www.npmjs.com/package/teambeamjs) and [GitHub](https://github.com/skalio/teambeamjs/releases).
 
 ## License
 
