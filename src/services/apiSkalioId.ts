@@ -47,7 +47,7 @@ async function login(config: ConfigService): Promise<void> {
   const password = config.get("password");
   const otp = config.get("otp");
   if (!host || !email || !password) {
-    throw new Error(
+    throw new UserActionRequiredError(
       "Your login has expired, run 'teambeamjs init' to log in again"
     );
   }
