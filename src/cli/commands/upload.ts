@@ -4,7 +4,7 @@ import {
 } from "@commander-js/extra-typings";
 import { z } from "zod";
 import { TransferReceiver } from "../../entities/skp.js";
-import { createSkpApiV2 } from "../../services/apiSkpV2.js";
+import { createSkpApiV2, type SkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
 import { parsePositiveInteger } from "../../utils/options.js";
 import { mapRecipients } from "../../utils/entities.js";
@@ -92,9 +92,8 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
       // every recipient gets their own transfer and link
       const links: { address: string; link: string }[] = [];
       for (const { uid } of transfers) {
-        const { recipientAddress } = await apiSkpV2.fetchTransfer(uid);
         links.push({
-          address: recipientAddress,
+          address: await fetchRecipientAddress(apiSkpV2, uid),
           link: `${config.get("host")}/transfer/get/${uid}`,
         });
       }
@@ -105,12 +104,27 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
         results: links.map(({ address, link }) => `${address}\t${link}`),
         display:
           links.length === 1
-            ? [`${links[0].address}: ${links[0].link}`]
+            ? [[links[0].address, links[0].link].filter(Boolean).join(": ")]
             : links.map(
                 ({ address, link }) => `${address.padEnd(width)}  ${link}`
               ),
       });
     });
+}
+
+/**
+ * The transfer is already sent, so a failed lookup only leaves the address
+ * out instead of failing the upload.
+ */
+async function fetchRecipientAddress(
+  apiSkpV2: SkpApiV2,
+  uid: string
+): Promise<string> {
+  try {
+    return (await apiSkpV2.fetchTransfer(uid)).recipientAddress;
+  } catch {
+    return "";
+  }
 }
 
 function prepareFlagRecipients({
