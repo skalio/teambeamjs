@@ -4,7 +4,7 @@ import { z } from "zod";
 import { constants } from "../../core/constants.js";
 import { SkalioIdEnvironment } from "../../entities/skalioId.js";
 import { createSkalioIdApi } from "../../services/apiSkalioId.js";
-import { createSkpApi } from "../../services/apiSkp.js";
+import { createSkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
 import { getOrPromptInput, getOrPromptSecret } from "../../utils/input.js";
 import { determineToken, jwtDecode } from "../../utils/jwt.js";
@@ -58,10 +58,10 @@ export function buildInitCommand(config: ConfigService): Command {
             return "Must be a valid URL with no path and no trailing slash";
 
           const apiSkalioId = createSkalioIdApi(config, input);
-          const apiSkp = createSkpApi(config, input);
+          const apiSkpV2 = createSkpApiV2(config, input);
           let environmentSkp;
           try {
-            environmentSkp = await apiSkp.fetchEnvironment();
+            environmentSkp = await apiSkpV2.fetchEnvironment();
             environment = await apiSkalioId.fetchEnvironment();
             return true;
           } catch (error) {

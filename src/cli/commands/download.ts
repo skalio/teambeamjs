@@ -4,12 +4,11 @@ import cliProgress from "cli-progress";
 import downloadsFolder from "downloads-folder";
 import * as fs from "fs";
 import * as path from "path";
-import { TransferLocation } from "../../entities/skp.js";
-import { createSkalioIdApi } from "../../services/apiSkalioId.js";
-import { createSkpApi } from "../../services/apiSkp.js";
+import { Transfer, TransferGroup } from "../../entities/skpV2.js";
+import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
-import { runWithOptionalInterval } from "../../utils/runner.js";
 import { uniqueSafeFileNames } from "../../utils/fileNames.js";
+import { runWithOptionalInterval } from "../../utils/runner.js";
 import { streamPromise } from "../../utils/stream.js";
 import { coloredSymbols, symbols } from "../../utils/symbols.js";
 
@@ -35,30 +34,19 @@ export function buildDownloadCommand(config: ConfigService): Command {
     .action(async (options) => {
       config.assertFullyConfigured();
 
-      const apiSkp = createSkpApi(config);
-      const apiSkalioId = createSkalioIdApi(config);
+      const apiSkpV2 = createSkpApiV2(config);
 
       const targetBaseDir = options.dir
         ? path.resolve(options.dir)
         : path.join(downloadsFolder(), "transfers");
 
-      const location: TransferLocation = options.includeSent
-        ? "sentandreceived"
-        : "received";
-
       return await runWithOptionalInterval(options.interval, async () => {
-        console.log(`${symbols.triangleRightOutlined} Fetching emails...`);
-
-        const emails = await apiSkalioId.fetchAllEmails();
-        console.log(`Fetched ${emails.length} emails:`, emails[0]);
-
         console.log(`${symbols.triangleRightOutlined} Fetching transfers...`);
 
-        let transfers = await apiSkp.fetchTransfers({ location: location });
-
-        if (!options.includeOld) {
-          transfers = transfers.filter((t) => t.isUnread);
-        }
+        const transfers = await fetchTransfersToDownload(apiSkpV2, {
+          includeOld: options.includeOld,
+          includeSent: options.includeSent,
+        });
 
         if (transfers.length > 0) {
           console.log(
@@ -68,7 +56,7 @@ export function buildDownloadCommand(config: ConfigService): Command {
 
           for (const transfer of transfers) {
             console.log(
-              `${coloredSymbols.stepPrefix} Transfer ${transfer.recipientId}`
+              `${coloredSymbols.stepPrefix} Transfer ${transfer.uid}`
             );
             console.log(coloredSymbols.stepGap);
             const multibar = new cliProgress.MultiBar(
@@ -82,33 +70,30 @@ export function buildDownloadCommand(config: ConfigService): Command {
               },
               cliProgress.Presets.rect
             );
-            const recipientFolder = path.join(
-              targetBaseDir,
-              transfer.recipientId
-            );
+            const recipientFolder = path.join(targetBaseDir, transfer.uid);
             fs.mkdirSync(recipientFolder, { recursive: true });
             const fileNames = options.useFilename
               ? uniqueSafeFileNames(
-                  transfer.files.map((file) => file.name),
-                  transfer.files.map((file) => file.objectId),
+                  transfer.objects.map((object) => object.name ?? ""),
+                  transfer.objects.map((object) => object.uid),
                   ["transfer.json"]
                 )
-              : transfer.files.map((file) => file.objectId);
-            for (const [index, file] of transfer.files.entries()) {
+              : transfer.objects.map((object) => object.uid);
+            for (const [index, object] of transfer.objects.entries()) {
               const fileName = fileNames[index];
               const filePath = path.join(recipientFolder, fileName);
 
-              const bar = multibar.create(file.size, 0, {
+              const bar = multibar.create(object.contentLength, 0, {
                 filename: fileName,
                 prefix: coloredSymbols.stepActive,
               });
 
-              const fileStream = await apiSkp.streamTransferFile({
-                file,
-                onUploadProgress: ({ loaded }) => {
+              const fileStream = await apiSkpV2.streamTransferObject({
+                object,
+                onDownloadProgress: ({ loaded }) => {
                   bar.update(loaded, {
                     prefix:
-                      loaded === file.size
+                      loaded === object.contentLength
                         ? coloredSymbols.stepSuccess
                         : coloredSymbols.stepActive,
                   });
@@ -117,14 +102,12 @@ export function buildDownloadCommand(config: ConfigService): Command {
               const writeStream = fs.createWriteStream(filePath);
               const out = fileStream.pipe(writeStream);
               await streamPromise(out);
-              bar.update(file.size);
+              bar.update(object.contentLength);
               bar.stop();
             }
             multibar.stop();
 
-            const updatedTransfer = await apiSkp.fetchTransfer(
-              transfer.recipientId
-            );
+            const updatedTransfer = await apiSkpV2.fetchTransfer(transfer.uid);
             const jsonPath = path.join(recipientFolder, "transfer.json");
             const jsonStream = fs.createWriteStream(jsonPath);
             jsonStream.write(JSON.stringify(updatedTransfer, null, 2));
@@ -142,4 +125,39 @@ export function buildDownloadCommand(config: ConfigService): Command {
         console.log();
       });
     });
+}
+
+/**
+ * Lists the transfers to download, one per recipient. All pages are fetched
+ * up front: downloading marks transfers as read, which would shift the pages
+ * of an unread-only list.
+ */
+async function fetchTransfersToDownload(
+  apiSkpV2: SkpApiV2,
+  { includeOld, includeSent }: { includeOld: boolean; includeSent: boolean }
+): Promise<Transfer[]> {
+  const unread = includeOld ? undefined : true;
+  const transfers: Transfer[] = [];
+
+  for (let page = 0, hasMore = true; hasMore; page++) {
+    const result = await apiSkpV2.fetchTransfers("received", { page, unread });
+    transfers.push(...result.transfers);
+    hasMore = result.hasMore;
+  }
+
+  if (includeSent) {
+    const groups: TransferGroup[] = [];
+    for (let page = 0, hasMore = true; hasMore; page++) {
+      const result = await apiSkpV2.fetchTransfers("sent", { page, unread });
+      groups.push(...result.transfers);
+      hasMore = result.hasMore;
+    }
+    const recipients = groups.flatMap((group) => group.recipients);
+    for (const recipient of recipients) {
+      transfers.push(await apiSkpV2.fetchTransfer(recipient.transferUid));
+    }
+  }
+
+  // a transfer to yourself is in both lists
+  return [...new Map(transfers.map((t) => [t.uid, t])).values()];
 }
