@@ -67,10 +67,12 @@ async function login(config: ConfigService): Promise<void> {
     }
     config.set({ idToken: token });
   } catch (error) {
-    // a network problem or server error may pass, so let callers try again
+    // a network problem, rate limit or server error may pass, so let callers try again
     if (
       isAxiosError(error) &&
-      (!error.response || error.response.status >= 500)
+      (!error.response ||
+        error.response.status === 429 ||
+        error.response.status >= 500)
     ) {
       throw error;
     }
