@@ -1,12 +1,17 @@
 import { Command } from "@commander-js/extra-typings";
-import colors from "ansi-colors";
-import cliProgress from "cli-progress";
 import { Transfer } from "../../entities/skpV2.js";
 import { createSkpApi } from "../../services/apiSkp.js";
-import { createSkpApiV2, SkpApiV2 } from "../../services/apiSkpV2.js";
+import { createSkpApiV2 } from "../../services/apiSkpV2.js";
 import { ConfigService } from "../../services/config.js";
+import { parsePositiveInteger } from "../../utils/options.js";
 import { runWithOptionalInterval } from "../../utils/runner.js";
-import { coloredSymbols } from "../../utils/symbols.js";
+import {
+  createSpinner,
+  endFrame,
+  startFrame,
+  startProgress,
+  status,
+} from "../../utils/ui.js";
 
 export function buildCopyCommand(config: ConfigService): Command {
   return new Command("copy")
@@ -14,12 +19,12 @@ export function buildCopyCommand(config: ConfigService): Command {
     .requiredOption(
       "-f, --folder <folderIdx>",
       "Archive folder ID where to copy the transfer into",
-      parseInt
+      parsePositiveInteger
     )
     .option(
       "-i, --interval <interval>",
       "Run in loop, with delay of <interval> seconds between checks",
-      parseInt
+      parsePositiveInteger
     )
     .action(async (options) => {
       config.assertFullyConfigured();
@@ -30,65 +35,46 @@ export function buildCopyCommand(config: ConfigService): Command {
       const { folder: folderIdx, interval } = options;
 
       await runWithOptionalInterval(interval, async () => {
-        console.log(`${coloredSymbols.stepPrefix} Fetching transfers...`);
-        const transfers = await fetchUnreadTransfers(apiSkpV2);
-
-        if (transfers.length !== 0) {
-          console.log(
-            `${coloredSymbols.stepSuccess} Found ${transfers.length} transfer${transfers.length > 1 ? "s" : ""} to copy`
-          );
-          console.log(`${coloredSymbols.stepGap}`);
-          console.log(
-            `${coloredSymbols.stepGap} Copying into archive folder ${folderIdx}...`
-          );
-
-          const bar = new cliProgress.SingleBar(
-            {
-              clearOnComplete: false,
-              hideCursor: true,
-              format: `{prefix} [{bar}] {value}/{total} transfer${transfers.length > 1 ? "s" : ""}`,
-            },
-            cliProgress.Presets.shades_classic
-          );
-
-          bar.start(transfers.length, 0, {
-            prefix: coloredSymbols.stepActive,
+        const spinner = createSpinner("Fetching transfers...").start();
+        let transfers: Transfer[];
+        try {
+          // the server marks a copied transfer as read, so each is copied once
+          transfers = await apiSkpV2.fetchAllTransfers("received", {
+            unread: true,
+            onPage: (loaded, pages) =>
+              (spinner.text = `Fetching transfers (page ${loaded}/${pages})...`),
           });
+        } catch (error) {
+          spinner.fail();
+          throw error;
+        }
+        if (transfers.length === 0) {
+          spinner.info("No new transfers found");
+          return;
+        }
+        const count = `${transfers.length} transfer${transfers.length > 1 ? "s" : ""}`;
+        spinner.succeed(`Found ${count} to copy`);
 
-          for (const transfer of transfers) {
+        status();
+        startFrame(`Copy into archive folder ${folderIdx}`);
+
+        const progress = startProgress({
+          label: "Copying",
+          total: transfers.length,
+          unit: "count",
+        });
+        try {
+          for (const [index, transfer] of transfers.entries()) {
             await apiSkp.copyTransferToArchive({
               recipientId: transfer.uid,
               folderIdx,
             });
-            bar.increment();
+            progress.update(index + 1);
           }
-
-          bar.update(transfers.length, { prefix: coloredSymbols.stepSuccess });
-
-          bar.stop();
-          console.log(`${coloredSymbols.stepGap}`);
-          console.log(coloredSymbols.stepSuffix + colors.green(" Done!\n"));
-        } else {
-          console.log(`${coloredSymbols.stepGap}`);
-          console.log(`${coloredSymbols.stepSuffix} No new transfers found\n`);
+        } finally {
+          progress.stop();
         }
+        endFrame();
       });
     });
-}
-
-/**
- * Lists all unread received transfers. The server marks a transfer as read
- * once it is copied, so each one is copied only once.
- */
-async function fetchUnreadTransfers(apiSkpV2: SkpApiV2): Promise<Transfer[]> {
-  const transfers: Transfer[] = [];
-  for (let page = 0, hasMore = true; hasMore; page++) {
-    const result = await apiSkpV2.fetchTransfers("received", {
-      page,
-      unread: true,
-    });
-    transfers.push(...result.transfers);
-    hasMore = result.hasMore;
-  }
-  return transfers;
 }

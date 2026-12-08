@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { determineToken, jwtDecode } from "../../src/utils/jwt.js";
+import {
+  determineToken,
+  isJwtExpired,
+  jwtDecode,
+} from "../../src/utils/jwt.js";
 
 const skalioIdAccessToken =
   "eyJraWQiOiI5eDVoLS1fbnU0bWE0aDktIiwiYWxnIjoiRVMyNTYiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwOi8vc2thbGlvLmNvbSIsImF1ZCI6Imh0dHA6Ly9za2FsaW8uY29tL2lkIiwic3ViIjoiMWJ1cTY1eDA5NW95OW1yZCIsImV4cCI6MTc0ODYxNjY4NSwiYXV0aF90aW1lIjoxNzQ4NjE1NzE3LCJzaWQiOiJvajF2cy52OTguMXE5emU0Iiwic2NvcGUiOiJhY2Nlc3MiLCJyb2xlcyI6WyJTZXJ2aWNlLlRyYW5zZmVyLkFyY2hpdmUuQ3JlYXRlUm9vdCIsIlNlcnZpY2UuRHJpdmUuQ3JlYXRlU3BhY2UiLCJDb250cmFjdC5SZWFkIiwiQ29udHJhY3QuQWRtaW4iLCJDbHVzdGVyLkFkbWluIiwiU2VydmljZS5UcmFuc2Zlci5Vc2UiLCJDbHVzdGVyLkFzc2V0TWFuYWdlbWVudCIsIk9yZ2FuaXphdGlvbi5BZG1pbiJdLCJhbXIiOlsicHdkIl19.EZDxZuYzfTOyK1l6weWCAr1hIFJ9fvEsf7VUbCWqfT6C37k9BPj-VOJevVXLNSCIoRXLWjxBKMygozRY0t7VPQ";
@@ -57,5 +61,19 @@ describe("determineToken", () => {
     const decoded = jwtDecode(mfaToken);
     const result = determineToken(decoded);
     expect(result?.scope).toBe("mfa");
+  });
+});
+
+describe("isJwtExpired", () => {
+  const jwt = (claims: object) =>
+    `x.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.y`;
+
+  it("tells expired from valid tokens", () => {
+    const now = 1_000_000_000_000;
+    expect(isJwtExpired(jwt({ exp: now / 1000 - 1 }), now)).toBe(true);
+    expect(isJwtExpired(jwt({ exp: now / 1000 + 60 }), now)).toBe(false);
+    expect(isJwtExpired(jwt({}), now)).toBe(false);
+    expect(isJwtExpired("not a jwt", now)).toBe(true);
+    expect(isJwtExpired(undefined, now)).toBe(true);
   });
 });

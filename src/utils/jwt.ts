@@ -55,3 +55,17 @@ export function determineToken(decodedJwt: object): Token | undefined {
     }
   }
 }
+
+/**
+ * Whether the token's `exp` claim lies in the past. Tokens that cannot be
+ * decoded count as expired; tokens without `exp` do not.
+ */
+export function isJwtExpired(token: string | undefined, now = Date.now()) {
+  if (!token) return true;
+  try {
+    const { exp } = jwtDecode(token) as { exp?: number };
+    return exp !== undefined && exp * 1000 <= now;
+  } catch {
+    return true;
+  }
+}

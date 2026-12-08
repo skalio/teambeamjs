@@ -1,12 +1,38 @@
 import { InvalidArgumentError } from "@commander-js/extra-typings";
 import fs from "fs-extra";
-import { oraPromise } from "ora";
 import path from "path";
 import { ReservationRequestFile } from "../entities/skp.js";
 import { ZipService } from "../services/zip.js";
+import { createSpinner } from "./ui.js";
 
 /**
- * Validates the given paths and zips directories into temporary files.
+ * Fails early on paths that cannot be sent: missing, unsupported or empty
+ * files. The server would leave an empty file out of the transfer silently.
+ */
+export function checkFiles(filePaths: string[]): void {
+  for (const filePath of filePaths) {
+    if (!fs.existsSync(filePath)) {
+      throw new InvalidArgumentError(
+        `Provided file does not exist: '${filePath}'`
+      );
+    }
+    const stat = fs.statSync(filePath);
+    if (!stat.isDirectory() && !stat.isFile()) {
+      throw new InvalidArgumentError(
+        `Unsupported file type found for '${filePath}'`
+      );
+    }
+    if (stat.isFile() && stat.size === 0) {
+      throw new InvalidArgumentError(
+        `Empty files cannot be uploaded: '${filePath}'`
+      );
+    }
+  }
+}
+
+/**
+ * Zips directories into temporary files. Expects paths that passed
+ * `checkFiles`.
  */
 export async function prepareFiles(
   filePaths: string[],
@@ -21,17 +47,18 @@ export async function prepareFiles(
   const reservationFiles: ReservationRequestFile[] = [];
 
   for (const [i, filePath] of filePaths.entries()) {
-    if (!fs.existsSync(filePath)) {
-      throw new InvalidArgumentError(
-        `Provided file does not exist: '${filePath}'`
-      );
-    }
     const stat = fs.statSync(filePath);
     if (stat.isDirectory()) {
-      const zipPath = await oraPromise(zipService.zipDirectory(filePath), {
-        text: `Creating zip file for '${filePath}'...`,
-        successText: `Created zip file for '${filePath}'`,
-      });
+      const spinner = createSpinner(
+        `Creating zip file for '${filePath}'...`
+      ).start();
+      const zipPath = await zipService
+        .zipDirectory(filePath)
+        .catch((error: unknown) => {
+          spinner.fail();
+          throw error;
+        });
+      spinner.succeed(`Created zip file for '${filePath}'`);
       const zipStat = fs.statSync(zipPath);
       localFiles.push(zipPath);
       temporaryFiles.push(zipPath);
@@ -41,19 +68,13 @@ export async function prepareFiles(
         id: `${i}`,
       });
       continue;
-    } else if (stat.isFile()) {
-      localFiles.push(filePath);
-      reservationFiles.push({
-        name: path.basename(filePath),
-        size: stat.size,
-        id: `${i}`,
-      });
-      continue;
-    } else {
-      throw new InvalidArgumentError(
-        `Unsupported file type found for  '${filePath}'`
-      );
     }
+    localFiles.push(filePath);
+    reservationFiles.push({
+      name: path.basename(filePath),
+      size: stat.size,
+      id: `${i}`,
+    });
   }
 
   return { localFiles, temporaryFiles, reservationFiles };

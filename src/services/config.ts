@@ -1,5 +1,6 @@
 import Conf from "conf";
 import fs from "fs";
+import { UserActionRequiredError } from "../utils/errors.js";
 
 export interface ConfigSchema {
   host: string;
@@ -33,11 +34,14 @@ export class ConfigService {
   }
 
   assertFullyConfigured(): void {
-    const missing = ["host", "email", "idToken"].filter(
+    // the password logs in again once the ID token expires
+    const missing = ["host", "email", "password", "idToken"].filter(
       (key) => !this.get(key as keyof ConfigSchema)
     );
     if (missing.length > 0) {
-      throw new Error("Incomplete config: please run 'teambeamjs init' first");
+      throw new UserActionRequiredError(
+        "Incomplete config: please run 'teambeamjs init' first"
+      );
     }
   }
 }
