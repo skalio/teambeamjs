@@ -66,6 +66,8 @@ export interface ReservationHandle {
 export interface CompactTransfer {
   uid: string;
   type: TransferType;
+  /** Opens the transfer on the host of its organization */
+  frontendUrl: string;
 }
 
 export interface CompactTransferList {
