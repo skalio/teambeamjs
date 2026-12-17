@@ -39,7 +39,9 @@ export function buildDropCommand(config: ConfigService): Command<[string[]]> {
           `Expires on ${expiresAt.toLocaleDateString("en-CA")} (${ttl} day${ttl === 1 ? "" : "s"})`
         );
       }
-      const link = `${config.get("host")}/transfer/get/${transfers[0].uid}`;
-      endFrameWithResult({ summary: "Link:", results: [link] });
+      endFrameWithResult({
+        summary: "Link:",
+        results: [transfers[0].frontendUrl],
+      });
     });
 }

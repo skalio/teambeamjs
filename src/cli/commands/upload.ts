@@ -91,10 +91,10 @@ export function buildUploadCommand(config: ConfigService): Command<[string[]]> {
 
       // every recipient gets their own transfer and link
       const links: { address: string; link: string }[] = [];
-      for (const { uid } of transfers) {
+      for (const { uid, frontendUrl } of transfers) {
         links.push({
           address: await fetchRecipientAddress(apiSkpV2, uid),
-          link: `${config.get("host")}/transfer/get/${uid}`,
+          link: frontendUrl,
         });
       }
       const width = Math.max(...links.map(({ address }) => address.length));
